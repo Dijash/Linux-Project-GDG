@@ -48,14 +48,40 @@ while true; do
 done
 
 echo ""
-echo "  Common Timezones: UTC, Asia/Kathmandu, America/New_York, Europe/London"
-printf "  Timezone [UTC]: "
-IFS= read -r SETUP_TZ || SETUP_TZ=""
-SETUP_TZ="${SETUP_TZ:-UTC}"
+echo "  Select Timezone:"
+echo "    [1] UTC"
+echo "    [2] Asia/Kathmandu"
+echo "    [3] America/New_York"
+echo "    [4] Europe/London"
+echo "    [5] Custom"
+printf "  Choice [1]: "
+IFS= read -r TZ_CHOICE || TZ_CHOICE=""
+case "${TZ_CHOICE:-1}" in
+    1) SETUP_TZ="UTC" ;;
+    2) SETUP_TZ="Asia/Kathmandu" ;;
+    3) SETUP_TZ="America/New_York" ;;
+    4) SETUP_TZ="Europe/London" ;;
+    5) printf "  Enter Timezone [UTC]: "; IFS= read -r SETUP_TZ || SETUP_TZ=""; SETUP_TZ="${SETUP_TZ:-UTC}" ;;
+    *) SETUP_TZ="$TZ_CHOICE" ;;
+esac
 
-printf "  Keyboard Layout (us, uk, de, fr) [us]: "
-IFS= read -r SETUP_KEYMAP || SETUP_KEYMAP=""
-SETUP_KEYMAP="${SETUP_KEYMAP:-us}"
+echo ""
+echo "  Select Keyboard Layout:"
+echo "    [1] us"
+echo "    [2] uk"
+echo "    [3] de"
+echo "    [4] fr"
+echo "    [5] Custom"
+printf "  Choice [1]: "
+IFS= read -r KM_CHOICE || KM_CHOICE=""
+case "${KM_CHOICE:-1}" in
+    1) SETUP_KEYMAP="us" ;;
+    2) SETUP_KEYMAP="uk" ;;
+    3) SETUP_KEYMAP="de" ;;
+    4) SETUP_KEYMAP="fr" ;;
+    5) printf "  Enter Keymap [us]: "; IFS= read -r SETUP_KEYMAP || SETUP_KEYMAP=""; SETUP_KEYMAP="${SETUP_KEYMAP:-us}" ;;
+    *) SETUP_KEYMAP="$KM_CHOICE" ;;
+esac
 
 draw_header
 echo "  3) User Account & Security"
