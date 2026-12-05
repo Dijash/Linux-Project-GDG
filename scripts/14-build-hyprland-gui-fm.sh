@@ -98,7 +98,7 @@ bundle_pcmanfm() {
         done < <(LD_LIBRARY_PATH="$PCMAN_DIR/lib:$GHOSTTY_LIB" ldd "$t" 2>/dev/null | awk '/=> \//{print $3}')
     done
 
-    # Standard icons & MIME database
+    # Standard icons, MIME database & glycin SVG/image loaders
     if [[ -d /usr/share/icons/Adwaita ]]; then
         cp -a /usr/share/icons/Adwaita "$PCMAN_DIR/share/icons/"
     fi
@@ -107,6 +107,44 @@ bundle_pcmanfm() {
     fi
     if [[ -d /usr/share/mime ]]; then
         cp -a /usr/share/mime "$PCMAN_DIR/share/"
+    fi
+    if [[ -d /usr/share/glycin-loaders ]]; then
+        cp -a /usr/share/glycin-loaders "$PCMAN_DIR/share/"
+        mkdir -p "$PCMAN_DIR/lib/glycin-loaders/2+" "$NATIVE_ROOTFS/usr/lib/glycin-loaders/2+"
+        if [[ -x /usr/bin/bwrap ]]; then
+            cp -L /usr/bin/bwrap "$PCMAN_DIR/bin/bwrap"
+            while IFS= read -r lib; do
+                [[ -f "$lib" ]] || continue
+                local base
+                base="$(basename "$lib")"
+                [[ "$base" == ld-linux-x86-64.so.2 ]] && continue
+                [[ -f "$GHOSTTY_LIB/$base" ]] && continue
+                cp -nL "$lib" "$PCMAN_DIR/lib/$base"
+            done < <(ldd /usr/bin/bwrap 2>/dev/null | awk '/=> \//{print $3}')
+            cat <<'EOF' > "$NATIVE_ROOTFS/usr/bin/bwrap"
+#!/bin/sh
+exec /opt/ghostty/lib/ld-linux-x86-64.so.2 --library-path /opt/pcmanfm/lib:/opt/ghostty/lib /opt/pcmanfm/bin/bwrap "$@"
+EOF
+            chmod 0755 "$NATIVE_ROOTFS/usr/bin/bwrap"
+        fi
+        for g in glycin-svg glycin-image-rs; do
+            if [[ -x "/usr/lib/glycin-loaders/2+/$g" ]]; then
+                cp -L "/usr/lib/glycin-loaders/2+/$g" "$PCMAN_DIR/lib/glycin-loaders/2+/$g"
+                while IFS= read -r lib; do
+                    [[ -f "$lib" ]] || continue
+                    local base
+                    base="$(basename "$lib")"
+                    [[ "$base" == ld-linux-x86-64.so.2 ]] && continue
+                    [[ -f "$GHOSTTY_LIB/$base" ]] && continue
+                    cp -nL "$lib" "$PCMAN_DIR/lib/$base"
+                done < <(ldd "/usr/lib/glycin-loaders/2+/$g" 2>/dev/null | awk '/=> \//{print $3}')
+                cat <<EOF > "$NATIVE_ROOTFS/usr/lib/glycin-loaders/2+/$g"
+#!/bin/sh
+exec /opt/ghostty/lib/ld-linux-x86-64.so.2 --library-path /opt/pcmanfm/lib:/opt/ghostty/lib /opt/pcmanfm/lib/glycin-loaders/2+/$g "\$@"
+EOF
+                chmod 0755 "$NATIVE_ROOTFS/usr/lib/glycin-loaders/2+/$g"
+            fi
+        done
     fi
     rm -rf "$tmp_ext"
 
