@@ -1,0 +1,11 @@
+# Local build artifacts and downloaded tarballs
+build/
+sources/
+tools/
+images/
+rootfs/
+
+# Editor and OS files
+*.swp
+*~
+.DS_Store
