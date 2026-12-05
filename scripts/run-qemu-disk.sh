@@ -27,6 +27,12 @@ if [[ -z "$OVMF_FD" ]]; then
     exit 1
 fi
 
+SSH_PORT="${SSH_PORT:-2222}"
+while ss -ltn 2>/dev/null | grep -qE ":${SSH_PORT}\b"; do
+    SSH_PORT=$((SSH_PORT + 1))
+done
+echo "[QEMU] SSH forwarded on localhost:${SSH_PORT} -> guest:22 (ssh -p ${SSH_PORT} user@localhost)"
+
 KVM_ARGS=()
 if [[ -r /dev/kvm && -w /dev/kvm ]]; then
     KVM_ARGS=(-enable-kvm -cpu host)
@@ -37,4 +43,5 @@ exec qemu-system-x86_64 \
     -m 512M \
     -drive if=pflash,format=raw,readonly=on,file="$OVMF_FD" \
     -drive file="$DISK_IMG",format=raw,if=virtio \
+    -nic user,model=virtio-net-pci,hostfwd=tcp::"${SSH_PORT}"-:22 \
     -nographic
