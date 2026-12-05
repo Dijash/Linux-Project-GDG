@@ -1,5 +1,5 @@
 #!/bin/sh
-OS_NAME="Custom x86_64 Linux 0.1.0"
+OS_NAME="MALIK Linux 0.1.0"
 if [ -f /etc/os-release ]; then
     . /etc/os-release
     OS_NAME="${PRETTY_NAME:-$OS_NAME}"

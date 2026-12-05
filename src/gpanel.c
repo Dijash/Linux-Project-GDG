@@ -135,6 +135,36 @@ static void draw_text(cairo_t *cr, PangoLayout *layout, const char *txt,
     pango_cairo_show_layout(cr, layout);
 }
 
+static void buffer_release(void *data, struct wl_buffer *buf) {
+    (void)data;
+    wl_buffer_destroy(buf);
+}
+static const struct wl_buffer_listener buf_listener = { .release = buffer_release };
+
+static void draw_pill(cairo_t *cr, PangoLayout *layout, double x, double w, double h,
+                      const char *label, bool active) {
+    if (active) {
+        cairo_set_source_rgb(cr, 0.96, 0.96, 0.96);
+        cairo_rectangle(cr, x, 4, w, h - 9);
+        cairo_fill(cr);
+    } else {
+        cairo_set_source_rgb(cr, 0.086, 0.086, 0.086);
+        cairo_rectangle(cr, x, 4, w, h - 9);
+        cairo_fill(cr);
+        cairo_set_source_rgb(cr, 0.25, 0.25, 0.25);
+        cairo_set_line_width(cr, 1.0);
+        cairo_rectangle(cr, x + 0.5, 4.5, w - 1, h - 10);
+        cairo_stroke(cr);
+    }
+    int tw = 0, th = 0;
+    pango_layout_set_text(layout, label, -1);
+    pango_layout_get_pixel_size(layout, &tw, &th);
+    double tx = x + (w - tw) / 2.0;
+    double ty = (h - th) / 2.0 - 0.5;
+    draw_text(cr, layout, label, tx, ty,
+              active ? 0.05 : 0.92, active ? 0.05 : 0.92, active ? 0.05 : 0.92);
+}
+
 static void render_frame(struct state *st) {
     if (!st->configured || st->width == 0) return;
 
@@ -173,36 +203,18 @@ static void render_frame(struct state *st) {
     pango_layout_set_font_description(layout, desc);
     pango_font_description_free(desc);
 
-    /* Left: APPS pill */
-    cairo_set_source_rgb(cr, 0.086, 0.086, 0.086);
-    cairo_rectangle(cr, 8, 4, 52, h - 9);
-    cairo_fill(cr);
-    cairo_set_source_rgb(cr, 0.25, 0.25, 0.25);
-    cairo_set_line_width(cr, 1.0);
-    cairo_rectangle(cr, 8.5, 4.5, 51, h - 10);
-    cairo_stroke(cr);
-    draw_text(cr, layout, "APPS", 18, 6, 0.96, 0.96, 0.96);
+    /* Left: [ APPS ] [ Files ] [ Editor ] [ Terminal ] */
+    draw_pill(cr, layout, 8, 52, h, "APPS", false);
+    draw_pill(cr, layout, 66, 60, h, "Files", false);
+    draw_pill(cr, layout, 132, 66, h, "Editor", false);
+    draw_pill(cr, layout, 204, 80, h, "Terminal", false);
 
-    /* Workspace pills 1..5 at x = 70..190 (22px each + 4px gap) */
+    /* Workspace pills 1..5 at x = 294..420 (22px each + 4px gap) */
     for (int i = 1; i <= NUM_WS; i++) {
-        double wx = 70.0 + (i - 1) * 26.0;
-        bool active = (i == st->active_ws);
-        if (active) {
-            cairo_set_source_rgb(cr, 0.96, 0.96, 0.96);
-            cairo_rectangle(cr, wx, 4, 22, h - 9);
-            cairo_fill(cr);
-        } else {
-            cairo_set_source_rgb(cr, 0.10, 0.10, 0.10);
-            cairo_rectangle(cr, wx, 4, 22, h - 9);
-            cairo_fill(cr);
-            cairo_set_source_rgb(cr, 0.22, 0.22, 0.22);
-            cairo_rectangle(cr, wx + 0.5, 4.5, 21, h - 10);
-            cairo_stroke(cr);
-        }
+        double wx = 294.0 + (i - 1) * 26.0;
         char ws_label[4];
         snprintf(ws_label, sizeof(ws_label), "%d", i);
-        draw_text(cr, layout, ws_label, wx + 7, 6,
-                  active ? 0.05 : 0.70, active ? 0.05 : 0.70, active ? 0.05 : 0.70);
+        draw_pill(cr, layout, wx, 22, h, ws_label, (i == st->active_ws));
     }
 
     /* Center: HH:MM · YYYY-MM-DD */
@@ -232,10 +244,10 @@ static void render_frame(struct state *st) {
     cairo_surface_destroy(cs);
     munmap(data, size);
 
+    wl_buffer_add_listener(buffer, &buf_listener, NULL);
     wl_surface_attach(st->surface, buffer, 0, 0);
     wl_surface_damage_buffer(st->surface, 0, 0, (int32_t)w, (int32_t)h);
     wl_surface_commit(st->surface);
-    wl_buffer_destroy(buffer);
 }
 
 static void spawn_cmd(const char *cmd) {
@@ -264,10 +276,16 @@ static void ptr_button(void *d, struct wl_pointer *p, uint32_t s, uint32_t t, ui
     struct state *st = d;
     if (state != WL_POINTER_BUTTON_STATE_PRESSED || btn != 0x110) return;
 
-    if (st->ptr_x >= 8 && st->ptr_x <= 62) {
+    if (st->ptr_x >= 8 && st->ptr_x <= 60) {
         spawn_cmd("bemenu-run -i -p 'APPS' --fn 'DejaVu Sans Mono 10' --tb '#0D0D0D' --tf '#F5F5F5' --fb '#0D0D0D' --ff '#F5F5F5' --nb '#0D0D0D' --nf '#A0A0A0' --hb '#1E1E1E' --hf '#FFFFFF' --sb '#1E1E1E' --sf '#FFFFFF' --bdr '#333333' --border 1");
-    } else if (st->ptr_x >= 70 && st->ptr_x <= 198) {
-        int ws = 1 + (int)((st->ptr_x - 70.0) / 26.0);
+    } else if (st->ptr_x >= 66 && st->ptr_x <= 126) {
+        spawn_cmd("foot -e nnn");
+    } else if (st->ptr_x >= 132 && st->ptr_x <= 198) {
+        spawn_cmd("foot -e nano");
+    } else if (st->ptr_x >= 204 && st->ptr_x <= 284) {
+        spawn_cmd("foot");
+    } else if (st->ptr_x >= 294 && st->ptr_x <= 422) {
+        int ws = 1 + (int)((st->ptr_x - 294.0) / 26.0);
         if (ws >= 1 && ws <= NUM_WS) {
             char cmd[64];
             snprintf(cmd, sizeof(cmd), "swaymsg workspace number %d >/dev/null 2>&1", ws);
@@ -332,12 +350,19 @@ static const struct wl_registry_listener reg_listener = { .global = reg_global, 
 int main(void) {
     struct state st = { .height = BAR_HEIGHT, .active_ws = 1 };
     st.display = wl_display_connect(NULL);
-    if (!st.display) return 1;
+    if (!st.display) {
+        fprintf(stderr, "gpanel: failed to connect to Wayland display\n");
+        return 1;
+    }
 
     st.registry = wl_display_get_registry(st.display);
     wl_registry_add_listener(st.registry, &reg_listener, &st);
     wl_display_roundtrip(st.display);
-    if (!st.compositor || !st.shm || !st.layer_shell) return 1;
+    if (!st.compositor || !st.shm || !st.layer_shell) {
+        fprintf(stderr, "gpanel: missing Wayland globals (comp=%p shm=%p layer=%p)\n",
+                (void *)st.compositor, (void *)st.shm, (void *)st.layer_shell);
+        return 1;
+    }
 
     st.surface = wl_compositor_create_surface(st.compositor);
     st.layer_surface = zwlr_layer_shell_v1_get_layer_surface(
