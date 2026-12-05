@@ -50,8 +50,8 @@ fi
 
 COMMON_ARGS=(
     "${KVM_ARGS[@]}"
-    -m 2048M
-    -smp 2
+    -m 4G
+    -smp 4
     -drive "if=pflash,format=raw,readonly=on,file=$OVMF_FD"
     "${DRIVE_ARGS[@]}"
     -device virtio-keyboard-pci
@@ -62,15 +62,15 @@ COMMON_ARGS=(
 
 DEV_LIST="$(qemu-system-x86_64 -device help 2>&1 || true)"
 if echo "$DEV_LIST" | grep -q '"virtio-vga-gl"'; then
-    if qemu-system-x86_64 "${COMMON_ARGS[@]}" -device virtio-vga-gl -display gtk,gl=on 2>/dev/null; then
+    if qemu-system-x86_64 "${COMMON_ARGS[@]}" -device virtio-vga-gl -display gtk,gl=on,zoom-to-fit=on 2>/dev/null; then
         exit 0
     fi
 fi
 
 if echo "$DEV_LIST" | grep -q '"virtio-vga"'; then
     echo "[QEMU-GUI] GL context unavailable, falling back to software virtio-vga..."
-    exec qemu-system-x86_64 "${COMMON_ARGS[@]}" -device virtio-vga -display gtk
+    exec qemu-system-x86_64 "${COMMON_ARGS[@]}" -vga virtio -display gtk,zoom-to-fit=on
 fi
 
 echo "[QEMU-GUI] virtio-vga unavailable, falling back to standard VGA (-device VGA)..."
-exec qemu-system-x86_64 "${COMMON_ARGS[@]}" -device VGA -display gtk
+exec qemu-system-x86_64 "${COMMON_ARGS[@]}" -device VGA -display gtk,zoom-to-fit=on

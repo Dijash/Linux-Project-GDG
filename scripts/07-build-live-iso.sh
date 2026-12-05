@@ -15,7 +15,9 @@ fi
 
 echo "[ISO] Syncing rootfs-overlay into $NATIVE_ROOTFS..."
 if [[ -d "$OVERLAY_DIR" ]]; then
+    chmod 0644 "$NATIVE_ROOTFS/etc/sudoers" 2>/dev/null || true
     cp -a "$OVERLAY_DIR"/. "$NATIVE_ROOTFS/"
+    [[ -f "$NATIVE_ROOTFS/etc/sudoers" ]] && chmod 0440 "$NATIVE_ROOTFS/etc/sudoers"
 fi
 mkdir -p "$NATIVE_ROOTFS"/{boot,dev,proc,sys,mnt/root,tmp,run}
 chmod 1777 "$NATIVE_ROOTFS/tmp"
