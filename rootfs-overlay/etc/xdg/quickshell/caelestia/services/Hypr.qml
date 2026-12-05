@@ -17,7 +17,7 @@ Singleton {
 
     readonly property HyprlandWorkspace focusedWorkspace: Hyprland.focusedWorkspace
     readonly property HyprlandMonitor focusedMonitor: Hyprland.focusedMonitor
-    readonly property int activeWsNumber: Math.max(0, Number(focusedWorkspace?.address) || 0)
+    readonly property int activeWsNumber: Math.max(0, Number(focusedWorkspace?.address || focusedWorkspace?.id) || 0)
     readonly property HyprlandToplevel activeToplevel: {
         const t = Hyprland.activeToplevel;
         return isSpecialWorkspace(t?.workspace ?? null) || focusedWorkspace?.toplevels.values.length > 0 ? t : null;
@@ -45,7 +45,7 @@ Singleton {
     }
 
     function workspaceByAddress(ws: string): HyprlandWorkspace {
-        return ws ? workspaces.values.find(w => w.address === ws) ?? null : null;
+        return ws ? workspaces.values.find(w => (w.address || String(w.id)) === ws) ?? null : null;
     }
 
     function isSpecialWorkspace(ws: HyprlandWorkspace): bool {
@@ -62,11 +62,11 @@ Singleton {
     }
 
     function focusWorkspace(ws: var): void {
-        dispatch(`hl.dsp.focus({ workspace = ${luaString(String(ws))} })`);
+        dispatch(`workspace ${ws}`);
     }
 
     function toggleSpecial(name: string): void {
-        dispatch(`hl.dsp.workspace.toggle_special(${luaString(trimWsName(name))})`);
+        dispatch(`togglespecialworkspace ${trimWsName(name)}`);
     }
 
     function cycleSpecialWorkspace(direction: string): void {
@@ -109,7 +109,7 @@ Singleton {
     }
 
     function toplevelsForWs(ws: string, ignoredTags = []): list<HyprlandToplevel> {
-        return ws ? toplevels.values.filter(t => t.workspace?.address === ws && !isToplevelIgnored(t, ignoredTags)) : [];
+        return ws ? toplevels.values.filter(t => (t.workspace?.address || String(t.workspace?.id)) === ws && !isToplevelIgnored(t, ignoredTags)) : [];
     }
 
     function isToplevelIgnored(toplevel: HyprlandToplevel, ignoredTags = []): bool {

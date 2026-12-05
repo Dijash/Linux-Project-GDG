@@ -18,7 +18,7 @@ ClipRect {
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property bool onSpecial: !!Hypr.specialWorkspaceFor(monitor)
-    readonly property string activeWsAddress: monitor?.activeWorkspace?.address ?? ""
+    readonly property string activeWsAddress: monitor?.activeWorkspace ? (monitor.activeWorkspace.address || String(monitor.activeWorkspace.id)) : ""
     readonly property int activeWsIdx: activeWsAddress ? workspaceIndex(activeWsAddress) : -1
     readonly property int shown: Math.max(1, Config.bar.workspaces.shown)
 
@@ -30,15 +30,15 @@ ClipRect {
 
         const allMonitors = !Config.bar.workspaces.perMonitor;
         const ignoredTags = GlobalConfig.bar.workspaces.ignoredTags;
-        const workspaces = Hypr.workspaces.values.filter(w => Number.isInteger(Number(w.address)) && (allMonitors || w.monitor === root.monitor) && (w.address === activeWsAddress || w.toplevels.values.some(t => !Hypr.isToplevelIgnored(t, ignoredTags))));
-        const currentIdx = workspaces.findIndex(w => w.address === activeWsAddress);
+        const workspaces = Hypr.workspaces.values.filter(w => Number.isInteger(Number(w.address || w.id)) && (allMonitors || w.monitor === root.monitor) && ((w.address || String(w.id)) === activeWsAddress || w.toplevels.values.some(t => !Hypr.isToplevelIgnored(t, ignoredTags))));
+        const currentIdx = workspaces.findIndex(w => (w.address || String(w.id)) === activeWsAddress);
         if (currentIdx < 0)
             return [];
 
         const end = CUtils.clamp(currentIdx + 1, Math.min(shown, workspaces.length), workspaces.length);
         const start = Math.max(0, end - shown);
 
-        return workspaces.slice(start, end).map(w => w.address);
+        return workspaces.slice(start, end).map(w => (w.address || String(w.id)));
     }
 
     readonly property var workspaces: {

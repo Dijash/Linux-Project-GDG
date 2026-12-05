@@ -66,6 +66,7 @@ build_kernel() {
     ./scripts/config \
         --enable DEVTMPFS \
         --enable DEVTMPFS_MOUNT \
+        --enable USER_NS \
         --enable EXT4_FS \
         --enable OVERLAY_FS \
         --enable VIRTIO_PCI \
