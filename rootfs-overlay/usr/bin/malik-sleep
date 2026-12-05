@@ -1,0 +1,2 @@
+#!/bin/sh
+echo mem > /sys/power/state 2>/dev/null || true

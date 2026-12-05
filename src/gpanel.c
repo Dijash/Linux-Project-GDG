@@ -39,6 +39,13 @@ struct state {
     unsigned long long prev_total;
     unsigned long long prev_idle;
     int cpu_pct;
+    int mem_pct;
+    bool net_up;
+    long long last_sample_ms;
+
+    double sleep_x;
+    double reboot_x;
+    double poweroff_x;
 };
 
 static int create_shm_file(size_t size) {
@@ -59,51 +66,70 @@ static int create_shm_file(size_t size) {
     return fd;
 }
 
-static void read_metrics(struct state *st, int *mem_pct, bool *net_up) {
-    FILE *fp = fopen("/proc/stat", "r");
-    if (fp) {
-        unsigned long long u = 0, n = 0, s = 0, id = 0, io = 0, irq = 0, sirq = 0, steal = 0;
-        if (fscanf(fp, "cpu %llu %llu %llu %llu %llu %llu %llu %llu",
-                   &u, &n, &s, &id, &io, &irq, &sirq, &steal) >= 4) {
-            unsigned long long idle = id + io;
-            unsigned long long total = u + n + s + idle + irq + sirq + steal;
-            unsigned long long dtotal = total - st->prev_total;
-            unsigned long long didle = idle - st->prev_idle;
-            if (dtotal > 0 && st->prev_total > 0) {
-                st->cpu_pct = (int)(100ULL * (dtotal - didle) / dtotal);
+static void read_metrics(struct state *st) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    long long now_ms = (long long)ts.tv_sec * 1000LL + ts.tv_nsec / 1000000LL;
+    bool do_sample = (st->last_sample_ms == 0 || (now_ms - st->last_sample_ms) >= 900);
+
+    FILE *fp;
+    if (do_sample) {
+        st->last_sample_ms = now_ms;
+        fp = fopen("/proc/stat", "r");
+        if (fp) {
+            unsigned long long u = 0, n = 0, s = 0, id = 0, io = 0, irq = 0, sirq = 0, steal = 0;
+            if (fscanf(fp, "cpu %llu %llu %llu %llu %llu %llu %llu %llu",
+                       &u, &n, &s, &id, &io, &irq, &sirq, &steal) >= 4) {
+                unsigned long long idle = id + io;
+                unsigned long long total = u + n + s + idle + irq + sirq + steal;
+                unsigned long long dtotal = total - st->prev_total;
+                unsigned long long didle = idle - st->prev_idle;
+                if (dtotal > 0 && st->prev_total > 0) {
+                    int pct = (int)((100ULL * (dtotal - didle) + dtotal / 2) / dtotal);
+                    if (pct < 0) pct = 0;
+                    if (pct > 100) pct = 100;
+                    st->cpu_pct = pct;
+                }
+                st->prev_total = total;
+                st->prev_idle = idle;
             }
-            st->prev_total = total;
-            st->prev_idle = idle;
+            fclose(fp);
         }
-        fclose(fp);
-    }
 
-    *mem_pct = 0;
-    fp = fopen("/proc/meminfo", "r");
-    if (fp) {
-        long mem_total = 0, mem_avail = 0;
-        char key[64];
-        long val = 0;
-        while (fscanf(fp, "%63s %ld kB", key, &val) == 2) {
-            if (strcmp(key, "MemTotal:") == 0) mem_total = val;
-            else if (strcmp(key, "MemAvailable:") == 0) mem_avail = val;
-            int ch;
-            while ((ch = fgetc(fp)) != '\n' && ch != EOF) {}
+        st->mem_pct = 0;
+        fp = fopen("/proc/meminfo", "r");
+        if (fp) {
+            long mem_total = 0, mem_avail = -1, mem_free = 0, buffers = 0, cached = 0;
+            char key[64];
+            long val = 0;
+            while (fscanf(fp, "%63s %ld kB", key, &val) == 2) {
+                if (strcmp(key, "MemTotal:") == 0) mem_total = val;
+                else if (strcmp(key, "MemAvailable:") == 0) mem_avail = val;
+                else if (strcmp(key, "MemFree:") == 0) mem_free = val;
+                else if (strcmp(key, "Buffers:") == 0) buffers = val;
+                else if (strcmp(key, "Cached:") == 0) cached = val;
+                int ch;
+                while ((ch = fgetc(fp)) != '\n' && ch != EOF) {}
+            }
+            if (mem_avail < 0) mem_avail = mem_free + buffers + cached;
+            if (mem_total > 0) {
+                int pct = (int)((100L * (mem_total - mem_avail) + mem_total / 2) / mem_total);
+                if (pct < 0) pct = 0;
+                if (pct > 100) pct = 100;
+                st->mem_pct = pct;
+            }
+            fclose(fp);
         }
-        if (mem_total > 0) {
-            *mem_pct = (int)(100L * (mem_total - mem_avail) / mem_total);
-        }
-        fclose(fp);
-    }
 
-    *net_up = false;
-    fp = fopen("/sys/class/net/eth0/operstate", "r");
-    if (fp) {
-        char buf[32] = {0};
-        if (fgets(buf, sizeof(buf), fp)) {
-            if (strncmp(buf, "up", 2) == 0) *net_up = true;
+        st->net_up = false;
+        fp = fopen("/sys/class/net/eth0/operstate", "r");
+        if (fp) {
+            char buf[32] = {0};
+            if (fgets(buf, sizeof(buf), fp)) {
+                if (strncmp(buf, "up", 2) == 0) st->net_up = true;
+            }
+            fclose(fp);
         }
-        fclose(fp);
     }
 
     /* Query Sway focused workspace if swaymsg is available */
@@ -228,16 +254,22 @@ static void render_frame(struct state *st) {
     pango_layout_get_pixel_size(layout, &tw, &th);
     draw_text(cr, layout, clock_buf, ((double)w - tw) / 2.0, 6, 0.96, 0.96, 0.96);
 
-    /* Right: CPU | MEM | NET | PWR */
-    int mem_pct = 0;
-    bool net_up = false;
-    read_metrics(st, &mem_pct, &net_up);
+    /* Right: CPU | MEM | NET  [ Sleep ] [ Reboot ] [ Poweroff ] */
+    read_metrics(st);
+    st->poweroff_x = (double)w - 8.0 - 70.0;
+    st->reboot_x   = st->poweroff_x - 6.0 - 58.0;
+    st->sleep_x    = st->reboot_x - 6.0 - 52.0;
+
+    draw_pill(cr, layout, st->sleep_x, 52, h, "Sleep", false);
+    draw_pill(cr, layout, st->reboot_x, 58, h, "Reboot", false);
+    draw_pill(cr, layout, st->poweroff_x, 70, h, "Poweroff", false);
+
     char right_buf[128];
-    snprintf(right_buf, sizeof(right_buf), "CPU %2d%% | MEM %2d%% | NET %s | PWR",
-             st->cpu_pct, mem_pct, net_up ? "up" : "dn");
+    snprintf(right_buf, sizeof(right_buf), "CPU %2d%% | MEM %2d%% | NET %s",
+             st->cpu_pct, st->mem_pct, st->net_up ? "up" : "dn");
     pango_layout_set_text(layout, right_buf, -1);
     pango_layout_get_pixel_size(layout, &tw, &th);
-    draw_text(cr, layout, right_buf, (double)w - tw - 12.0, 6, 0.85, 0.85, 0.85);
+    draw_text(cr, layout, right_buf, st->sleep_x - tw - 12.0, 6, 0.85, 0.85, 0.85);
 
     g_object_unref(layout);
     cairo_destroy(cr);
@@ -293,8 +325,12 @@ static void ptr_button(void *d, struct wl_pointer *p, uint32_t s, uint32_t t, ui
             st->active_ws = ws;
             render_frame(st);
         }
-    } else if (st->ptr_x >= (double)st->width - 46.0) {
-        spawn_cmd("printf 'Shutdown\\nReboot\\nLogout\\n' | bemenu -i -p 'POWER' --fn 'DejaVu Sans Mono 10' --tb '#0D0D0D' --tf '#F5F5F5' --fb '#0D0D0D' --ff '#F5F5F5' --nb '#0D0D0D' --nf '#A0A0A0' --hb '#1E1E1E' --hf '#FFFFFF' --bdr '#333333' --border 1 | { read -r c; [ \"$c\" = 'Shutdown' ] && sudo /usr/sbin/poweroff; [ \"$c\" = 'Reboot' ] && sudo /usr/sbin/reboot; [ \"$c\" = 'Logout' ] && swaymsg exit; }");
+    } else if (st->sleep_x > 0 && st->ptr_x >= st->sleep_x && st->ptr_x <= st->sleep_x + 52) {
+        spawn_cmd("sudo /usr/bin/malik-sleep");
+    } else if (st->reboot_x > 0 && st->ptr_x >= st->reboot_x && st->ptr_x <= st->reboot_x + 58) {
+        spawn_cmd("sudo reboot");
+    } else if (st->poweroff_x > 0 && st->ptr_x >= st->poweroff_x && st->ptr_x <= st->poweroff_x + 70) {
+        spawn_cmd("sudo poweroff");
     }
 }
 static void ptr_axis(void *d, struct wl_pointer *p, uint32_t t, uint32_t a, wl_fixed_t v) { (void)d; (void)p; (void)t; (void)a; (void)v; }

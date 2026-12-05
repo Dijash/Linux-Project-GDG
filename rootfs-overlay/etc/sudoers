@@ -3,5 +3,5 @@ Defaults secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
 
 root ALL=(ALL:ALL) ALL
 %wheel ALL=(ALL:ALL) ALL
-%wheel ALL=(ALL:ALL) NOPASSWD: /usr/bin/pacman, /usr/bin/system-update
+%wheel ALL=(ALL:ALL) NOPASSWD: /usr/bin/pacman, /usr/bin/system-update, /usr/bin/malik-sleep, /sbin/poweroff, /sbin/reboot, /usr/sbin/poweroff, /usr/sbin/reboot
 user ALL=(ALL:ALL) NOPASSWD: ALL
