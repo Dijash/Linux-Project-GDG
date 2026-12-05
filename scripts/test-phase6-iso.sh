@@ -2,7 +2,7 @@
 set -euo pipefail
 
 DISTRO_ROOT="${DISTRO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-ISO_IMG="$DISTRO_ROOT/images/custom-linux-x86_64.iso"
+ISO_IMG="$DISTRO_ROOT/images/malik-x86_64.iso"
 TEST_KEY="$DISTRO_ROOT/build/test_id_ed25519"
 SERIAL_LOG="$DISTRO_ROOT/build/qemu-iso-serial.log"
 QEMU_PID=""
@@ -89,7 +89,7 @@ ssh "${SSH_OPTS[@]}" root@localhost "echo 'live-ok' > /root/live-write-test && g
 echo "[PASS 2/3] Root filesystem is writable in RAM."
 
 echo "[ISO-TEST 3/3] Checking serial log for login prompt and zero sig=31 crashes..."
-grep -q "custom-linux login:" "$SERIAL_LOG"
+grep -q "malik login:" "$SERIAL_LOG"
 if grep -q "sig=31" "$SERIAL_LOG"; then
     echo "Error: Found sig=31 crash in serial log!" >&2
     exit 1

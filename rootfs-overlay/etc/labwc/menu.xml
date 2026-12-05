@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <openbox_menu>
-  <menu id="root-menu" label="Custom Linux">
+  <menu id="root-menu" label="MALIK">
     <item label="Terminal">
       <action name="Execute" command="foot" />
+    </item>
+    <item label="Files (nnn)">
+      <action name="Execute" command="foot -e nnn" />
+    </item>
+    <item label="Editor (nano)">
+      <action name="Execute" command="foot -e nano" />
     </item>
     <item label="System Monitor (htop)">
       <action name="Execute" command="foot -e htop" />

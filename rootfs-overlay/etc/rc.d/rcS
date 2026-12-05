@@ -42,8 +42,9 @@ for iface in /sys/class/net/*; do
         ip link set "$name" up 2>/dev/null || true
     fi
 done
+mkdir -p /var/lib/dhcpcd /run/dhcpcd
 if command -v dhcpcd >/dev/null 2>&1; then
-    dhcpcd -b -q -4 2>/dev/null || true
+    dhcpcd -4 -q -t 5 eth0 2>/dev/null || dhcpcd -4 -b -q eth0 2>/dev/null || true
 fi
 
 # Ensure DNS fallback for QEMU user-mode networking

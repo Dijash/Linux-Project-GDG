@@ -103,7 +103,7 @@ install_grub() {
 set default=0
 set timeout=3
 
-menuentry "Custom x86_64 Linux (6.18.66 LTS)" {
+menuentry "MALIK Linux (6.18.66 LTS)" {
     search --no-floppy --label --set=root CUSTOM_ROOT
     linux /boot/vmlinuz root=LABEL=CUSTOM_ROOT rw console=ttyS0
     initrd /boot/initramfs.cpio.gz

@@ -136,7 +136,7 @@ mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 
 echo "========================================="
-echo "  Welcome to Custom x86_64 Linux (LTS)   "
+echo "         Welcome to MALIK Linux (LTS)    "
 echo "========================================="
 
 ROOT_PARAM=""

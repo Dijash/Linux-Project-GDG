@@ -14,7 +14,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "============================================================"
-echo "           Custom x86_64 Linux Disk Installer               "
+echo "              MALIK Linux Disk Installer                     "
 echo "============================================================"
 echo ""
 echo "Available block devices:"
@@ -49,9 +49,9 @@ if [ "$CONFIRM" != "YES" ]; then
     exit 1
 fi
 
-printf "Enter hostname [custom-linux]: "
+printf "Enter hostname [malik]: "
 read -r NEW_HOSTNAME
-[ -n "$NEW_HOSTNAME" ] || NEW_HOSTNAME="custom-linux"
+[ -n "$NEW_HOSTNAME" ] || NEW_HOSTNAME="malik"
 
 printf "Enter password for 'user' (leave blank to keep current): "
 read -r NEW_PASS
@@ -130,7 +130,7 @@ cat <<EOF > "$MNT_TARGET/boot/grub/grub.cfg"
 set default=0
 set timeout=3
 
-menuentry "Custom x86_64 Linux" {
+menuentry "MALIK Linux" {
     search --no-floppy --label --set=root CUSTOM_ROOT
     linux /boot/vmlinuz root=LABEL=CUSTOM_ROOT rw console=ttyS0
     initrd /boot/initramfs.cpio.gz

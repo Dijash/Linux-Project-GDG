@@ -2,7 +2,7 @@
 set -euo pipefail
 
 DISTRO_ROOT="${DISTRO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-ISO_IMG="$DISTRO_ROOT/images/custom-linux-x86_64.iso"
+ISO_IMG="$DISTRO_ROOT/images/malik-x86_64.iso"
 
 if [[ ! -f "$ISO_IMG" ]]; then
     echo "Error: Missing $ISO_IMG. Run scripts/07-build-live-iso.sh first." >&2

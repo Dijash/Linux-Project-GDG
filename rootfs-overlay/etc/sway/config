@@ -1,4 +1,4 @@
-# Custom x86_64 Linux - Hyprland-Style Tiling Config (Sway)
+# MALIK Linux - Hyprland-Style Tiling Config (Sway)
 set $mod Mod4
 font pango:DejaVu Sans Mono 10
 
@@ -13,7 +13,7 @@ client.focused_inactive #262626 #0D0D0D #888888 #262626 #262626
 client.unfocused        #262626 #0D0D0D #666666 #262626 #262626
 client.urgent           #FFFFFF #333333 #FFFFFF #FFFFFF #FFFFFF
 
-output * bg #0D0D0D solid_color
+output * bg /usr/share/backgrounds/default.png fill
 floating_modifier $mod normal
 
 # Core Hyprland / Omarchy keybindings
@@ -58,7 +58,9 @@ bindsym $mod+Shift+3 move container to workspace number 3
 bindsym $mod+Shift+4 move container to workspace number 4
 bindsym $mod+Shift+5 move container to workspace number 5
 
+# Floating centered welcome terminal
+for_window [app_id="foot" title="MALIK"] floating enable, resize set 760 440, move position center
+
 # Startup services & welcome terminal
-exec swaybg -c '#0D0D0D'
-exec gpanel
-exec foot -T "Custom Linux" sh -c '/usr/bin/welcome-banner; exec bash'
+exec sh -c 'sleep 0.5 && gpanel >/tmp/gpanel.log 2>&1'
+exec sh -c 'sleep 0.5 && exec foot -T "MALIK" --window-size-pixels=760x440 sh -c "/usr/bin/welcome-banner; exec bash"'

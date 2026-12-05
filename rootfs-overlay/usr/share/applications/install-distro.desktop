@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Install Custom Linux
-Comment=Install Custom x86_64 Linux to disk
-Exec=foot -T "Install Custom Linux" sudo /usr/sbin/install-distro
+Name=Install MALIK Linux
+Comment=Install MALIK Linux to disk
+Exec=foot -T "Install MALIK Linux" sudo /usr/sbin/install-distro
 Terminal=false
 Categories=System;

@@ -3,7 +3,7 @@ set -euo pipefail
 
 DISTRO_ROOT="${DISTRO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 DISK_IMG="$DISTRO_ROOT/images/disk.img"
-ISO_IMG="$DISTRO_ROOT/images/custom-linux-x86_64.iso"
+ISO_IMG="$DISTRO_ROOT/images/malik-x86_64.iso"
 
 USE_ISO=0
 if [[ "${1:-}" == "--iso" ]]; then

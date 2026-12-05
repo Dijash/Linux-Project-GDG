@@ -6,7 +6,7 @@ IMAGES_DIR="$DISTRO_ROOT/images"
 NATIVE_ROOTFS="$DISTRO_ROOT/build/rootfs-native"
 OVERLAY_DIR="$DISTRO_ROOT/rootfs-overlay"
 ISO_DIR="$DISTRO_ROOT/build/iso"
-ISO_OUT="$IMAGES_DIR/custom-linux-x86_64.iso"
+ISO_OUT="$IMAGES_DIR/malik-x86_64.iso"
 
 if [[ ! -f "$IMAGES_DIR/bzImage" || ! -f "$IMAGES_DIR/initramfs.cpio.gz" || ! -d "$NATIVE_ROOTFS/usr" ]]; then
     echo "Error: Missing Phase 1-5 artifacts. Build kernel, initramfs, and rootfs-native first." >&2
@@ -40,12 +40,12 @@ cat <<'EOF' > "$ISO_DIR/boot/grub/grub.cfg"
 set default=0
 set timeout=3
 
-menuentry "Boot Custom Linux Live" {
+menuentry "Boot MALIK Live" {
     linux /boot/vmlinuz boot=live quiet console=ttyS0
     initrd /boot/initramfs.cpio.gz
 }
 
-menuentry "Boot Custom Linux Live (Safe Graphics / Serial)" {
+menuentry "Boot MALIK Live (Safe Graphics / Serial)" {
     linux /boot/vmlinuz boot=live nomodeset console=ttyS0
     initrd /boot/initramfs.cpio.gz
 }
