@@ -73,5 +73,6 @@ sleep 0.3
 
 draw_progress 100 "Launching MALIK Linux desktop..."
 sleep 0.4
-(gpanel >/tmp/gpanel.log 2>&1 &)
-exec foot -T "MALIK" --window-size-pixels=760x440 sh -c "/usr/bin/welcome-banner; exec bash"
+swaymsg exec 'gpanel >/tmp/gpanel.log 2>&1' >/dev/null 2>&1 || (gpanel >/tmp/gpanel.log 2>&1 &)
+swaymsg exec 'foot -T "MALIK" --window-size-pixels=760x440 sh -c "/usr/bin/welcome-banner; exec bash"' >/dev/null 2>&1 || true
+exit 0
