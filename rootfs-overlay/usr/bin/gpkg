@@ -1,0 +1,164 @@
+#!/bin/sh
+set -eu
+
+DB_DIR="/var/lib/gpkg/db"
+CACHE_DIR="/var/lib/gpkg"
+INDEX_FILE="$CACHE_DIR/INDEX.json"
+REPOS_CONF="/etc/gpkg/repos.conf"
+
+mkdir -p "$DB_DIR" "$CACHE_DIR"
+
+get_repo_url() {
+    if [ -f "$REPOS_CONF" ]; then
+        grep -v '^[[:space:]]*#' "$REPOS_CONF" | grep -v '^[[:space:]]*$' | head -n 1
+    else
+        echo "http://10.0.2.2:8000"
+    fi
+}
+
+require_index() {
+    if [ ! -f "$INDEX_FILE" ]; then
+        echo "Error: Package index not found. Run 'gpkg update' first." >&2
+        exit 1
+    fi
+}
+
+# Print fields from INDEX.json: name|version|filename|sha256|depends|description
+parse_index() {
+    awk '
+    /"name":/ { gsub(/.*"name":[[:space:]]*"|".*/, ""); name=$0 }
+    /"version":/ { gsub(/.*"version":[[:space:]]*"|".*/, ""); ver=$0 }
+    /"filename":/ { gsub(/.*"filename":[[:space:]]*"|".*/, ""); file=$0 }
+    /"sha256":/ { gsub(/.*"sha256":[[:space:]]*"|".*/, ""); sha=$0 }
+    /"depends":/ { gsub(/.*"depends":[[:space:]]*"|".*/, ""); deps=$0 }
+    /"description":/ { gsub(/.*"description":[[:space:]]*"|".*/, ""); desc=$0; print name "|" ver "|" file "|" sha "|" deps "|" desc }
+    ' "$INDEX_FILE"
+}
+
+cmd_update() {
+    local repo
+    repo="$(get_repo_url)"
+    echo "Updating package index from $repo..."
+    curl -fsSL "$repo/INDEX.json" -o "$INDEX_FILE.tmp"
+    mv "$INDEX_FILE.tmp" "$INDEX_FILE"
+    echo "Updated: $(parse_index | wc -l) packages available."
+}
+
+cmd_search() {
+    require_index
+    local term="${1:-}"
+    parse_index | awk -F'|' -v t="$term" '
+    t == "" || tolower($1) ~ tolower(t) || tolower($6) ~ tolower(t) {
+        printf "%-15s %-10s %s\n", $1, $2, $6
+    }'
+}
+
+cmd_list() {
+    for meta in "$DB_DIR"/*.meta; do
+        [ -f "$meta" ] || continue
+        awk -F'=' '/^NAME=/{n=$2} /^VERSION=/{v=$2} END{printf "%-15s %s\n", n, v}' "$meta"
+    done
+}
+
+install_one() {
+    local pkg="$1"
+    if [ -f "$DB_DIR/$pkg.meta" ]; then
+        echo "[gpkg] $pkg is already installed."
+        return 0
+    fi
+
+    local entry
+    entry="$(parse_index | awk -F'|' -v p="$pkg" '$1 == p {print; exit}')"
+    if [ -z "$entry" ]; then
+        echo "Error: Package '$pkg' not found in index." >&2
+        exit 1
+    fi
+
+    local ver file sha deps desc
+    ver="$(echo "$entry" | cut -d'|' -f2)"
+    file="$(echo "$entry" | cut -d'|' -f3)"
+    sha="$(echo "$entry" | cut -d'|' -f4)"
+    deps="$(echo "$entry" | cut -d'|' -f5)"
+    desc="$(echo "$entry" | cut -d'|' -f6)"
+
+    for dep in $deps; do
+        [ -n "$dep" ] && install_one "$dep"
+    done
+
+    local repo tmp_pkg
+    repo="$(get_repo_url)"
+    tmp_pkg="/tmp/$file"
+    echo "[gpkg] Downloading $pkg-$ver ($file)..."
+    curl -fsSL "$repo/$file" -o "$tmp_pkg"
+
+    echo "[gpkg] Verifying SHA256..."
+    echo "$sha  $tmp_pkg" | sha256sum -c - >/dev/null
+
+    echo "[gpkg] Installing $pkg-$ver..."
+    tar --zstd -tf "$tmp_pkg" > "$DB_DIR/$pkg.files"
+    tar --zstd -xf "$tmp_pkg" -C /
+    rm -f "$tmp_pkg"
+
+    cat <<EOF > "$DB_DIR/$pkg.meta"
+NAME=$pkg
+VERSION=$ver
+DESCRIPTION=$desc
+DEPENDS=$deps
+EOF
+    ldconfig 2>/dev/null || true
+    echo "[gpkg] Installed $pkg-$ver."
+}
+
+cmd_install() {
+    require_index
+    if [ "$#" -lt 1 ]; then
+        echo "Usage: gpkg install <pkg>..." >&2
+        exit 1
+    fi
+    for pkg in "$@"; do
+        install_one "$pkg"
+    done
+}
+
+cmd_remove() {
+    if [ "$#" -lt 1 ]; then
+        echo "Usage: gpkg remove <pkg>..." >&2
+        exit 1
+    fi
+    for pkg in "$@"; do
+        if [ ! -f "$DB_DIR/$pkg.meta" ]; then
+            echo "Error: Package '$pkg' is not installed." >&2
+            exit 1
+        fi
+        echo "[gpkg] Removing $pkg..."
+        if [ -f "$DB_DIR/$pkg.files" ]; then
+            tac "$DB_DIR/$pkg.files" | while IFS= read -r f; do
+                case "$f" in
+                    */) ;;
+                    *) rm -f "/$f" ;;
+                esac
+            done
+        fi
+        rm -f "$DB_DIR/$pkg.meta" "$DB_DIR/$pkg.files"
+        ldconfig 2>/dev/null || true
+        echo "[gpkg] Removed $pkg."
+    done
+}
+
+usage() {
+    echo "Usage: gpkg {update|install|remove|search|list} [args...]"
+    exit 1
+}
+
+cmd="${1:-}"
+[ -n "$cmd" ] || usage
+shift
+
+case "$cmd" in
+    update)  cmd_update ;;
+    install) cmd_install "$@" ;;
+    remove)  cmd_remove "$@" ;;
+    search)  cmd_search "${1:-}" ;;
+    list)    cmd_list ;;
+    *)       usage ;;
+esac

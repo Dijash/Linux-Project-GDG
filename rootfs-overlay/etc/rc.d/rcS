@@ -2,25 +2,27 @@
 export PATH=/usr/bin:/usr/sbin:/bin:/sbin
 
 mount -o remount,rw /
-mountpoint -q /proc || mount -t proc proc /proc
-mountpoint -q /sys  || mount -t sysfs sysfs /sys
-mountpoint -q /dev  || mount -t devtmpfs devtmpfs /dev
+grep -q " /proc " /proc/mounts || mount -t proc proc /proc
+grep -q " /sys "  /proc/mounts || mount -t sysfs sysfs /sys
+grep -q " /dev "  /proc/mounts || mount -t devtmpfs devtmpfs /dev
 
-mkdir -p /dev/pts /run /tmp /var/log /var/run /var/lib/dhcpcd /etc/dropbear
-mountpoint -q /dev/pts || mount -t devpts devpts /dev/pts
-mountpoint -q /run     || mount -t tmpfs tmpfs /run
-mountpoint -q /tmp     || mount -t tmpfs tmpfs /tmp
+mkdir -p /dev/pts /run /run/dhcpcd /tmp /var/log /var/run /var/lib/dhcpcd /etc/dropbear
+grep -q " /dev/pts " /proc/mounts || mount -t devpts devpts /dev/pts
+grep -q " /run "     /proc/mounts || mount -t tmpfs tmpfs /run
+grep -q " /tmp "     /proc/mounts || mount -t tmpfs tmpfs /tmp
 chmod 1777 /tmp
+mkdir -p /run/dhcpcd
 
 if [ -f /etc/hostname ]; then
     cat /etc/hostname > /proc/sys/kernel/hostname
 fi
 
-# Loopback networking
+# Loopback networking & allow unprivileged/ICMP ping sockets
 ip link set lo up
 ip addr add 127.0.0.1/8 dev lo 2>/dev/null || true
+echo "0 2147483647" > /proc/sys/net/ipv4/ping_group_range 2>/dev/null || true
 
-# Start DHCP client on available ethernet interfaces
+# Bring up Ethernet interfaces and start dhcpcd without privsep/seccomp
 for iface in /sys/class/net/*; do
     name="${iface##*/}"
     if [ "$name" != "lo" ]; then
@@ -28,7 +30,12 @@ for iface in /sys/class/net/*; do
     fi
 done
 if command -v dhcpcd >/dev/null 2>&1; then
-    dhcpcd -b -q 2>/dev/null || true
+    dhcpcd -b -q -4 2>/dev/null || true
+fi
+
+# Ensure DNS fallback for QEMU user-mode networking
+if [ ! -s /etc/resolv.conf ]; then
+    printf "nameserver 10.0.2.3\nnameserver 1.1.1.1\n" > /etc/resolv.conf
 fi
 
 # Generate Dropbear SSH host keys on first boot and start daemon

@@ -46,6 +46,10 @@ SHADOW_VER="4.13"
 SHADOW_URL="https://github.com/shadow-maint/shadow/releases/download/${SHADOW_VER}/shadow-${SHADOW_VER}.tar.xz"
 SHADOW_SHA256="9afe245d79a2e7caac5f1ed62519b17416b057ec89df316df1c3935502f9dd2c"
 
+PROCPS_VER="4.0.4"
+PROCPS_URL="https://sourceforge.net/projects/procps-ng/files/Production/procps-ng-${PROCPS_VER}.tar.xz/download"
+PROCPS_SHA256="22870d6feb2478adb617ce4f09a787addaf2d260c5a8aa7b17d889a962c5e42e"
+
 CACERT_URL="https://curl.se/ca/cacert.pem"
 CACERT_SHA256="e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12"
 
@@ -87,6 +91,7 @@ download_sources() {
     download_file "$LIBXCRYPT_URL" "$SOURCES_DIR/libxcrypt-${LIBXCRYPT_VER}.tar.xz" "$LIBXCRYPT_SHA256"
     download_file "$ZLIB_URL"      "$SOURCES_DIR/zlib-${ZLIB_VER}.tar.gz"           "$ZLIB_SHA256"
     download_file "$SHADOW_URL"    "$SOURCES_DIR/shadow-${SHADOW_VER}.tar.xz"       "$SHADOW_SHA256"
+    download_file "$PROCPS_URL"    "$SOURCES_DIR/procps-ng-${PROCPS_VER}.tar.xz"   "$PROCPS_SHA256"
     download_file "$CACERT_URL"    "$SOURCES_DIR/cacert.pem"                        "$CACERT_SHA256"
 }
 
@@ -173,11 +178,18 @@ build_iproute2() {
 }
 
 build_dhcpcd() {
-    if [[ -x "$NATIVE_ROOTFS/usr/sbin/dhcpcd" || -x "$NATIVE_ROOTFS/usr/bin/dhcpcd" ]]; then
-        echo "[SKIP] dhcpcd already installed"
+    local dhcpcd_bin=""
+    if [[ -x "$NATIVE_ROOTFS/usr/sbin/dhcpcd" ]]; then
+        dhcpcd_bin="$NATIVE_ROOTFS/usr/sbin/dhcpcd"
+    elif [[ -x "$NATIVE_ROOTFS/usr/bin/dhcpcd" ]]; then
+        dhcpcd_bin="$NATIVE_ROOTFS/usr/bin/dhcpcd"
+    fi
+    if [[ -n "$dhcpcd_bin" ]] && ! strings "$dhcpcd_bin" 2>/dev/null | grep -q "privsep"; then
+        echo "[SKIP] dhcpcd (--disable-privsep) already installed"
         return 0
     fi
-    echo "[INIT-NET] Cross-compiling dhcpcd-${DHCPCD_VER}..."
+    rm -f "$NATIVE_ROOTFS/usr/sbin/dhcpcd" "$NATIVE_ROOTFS/usr/bin/dhcpcd"
+    echo "[INIT-NET] Cross-compiling dhcpcd-${DHCPCD_VER} (--disable-privsep)..."
     local src="$BUILD_DIR/dhcpcd-${DHCPCD_VER}"
     rm -rf "$src"
     tar -xf "$SOURCES_DIR/dhcpcd-${DHCPCD_VER}.tar.xz" -C "$BUILD_DIR"
@@ -191,7 +203,7 @@ build_dhcpcd() {
         --sysconfdir=/etc \
         --rundir=/run \
         --dbdir=/var/lib/dhcpcd \
-        --with-privsepuser=dhcpcd \
+        --disable-privsep \
         --without-udev
     make -j"$JOBS"
     make DESTDIR="$NATIVE_ROOTFS" install
@@ -245,6 +257,27 @@ build_shadow() {
         --without-nscd \
         --disable-man \
         --with-group-name-max-length=32
+    make -j"$JOBS"
+    make DESTDIR="$NATIVE_ROOTFS" install
+    popd >/dev/null
+    rm -rf "$src"
+}
+
+build_procps() {
+    if [[ -x "$NATIVE_ROOTFS/usr/bin/ps" ]]; then
+        echo "[SKIP] procps-ng already installed"
+        return 0
+    fi
+    echo "[INIT-NET] Cross-compiling procps-ng-${PROCPS_VER}..."
+    local src="$BUILD_DIR/procps-ng-${PROCPS_VER}"
+    rm -rf "$src"
+    tar -xf "$SOURCES_DIR/procps-ng-${PROCPS_VER}.tar.xz" -C "$BUILD_DIR"
+    pushd "$src" >/dev/null
+    ./configure \
+        --prefix=/usr \
+        --host="$DISTRO_TGT" \
+        --without-ncurses \
+        --disable-kill
     make -j"$JOBS"
     make DESTDIR="$NATIVE_ROOTFS" install
     popd >/dev/null
@@ -327,9 +360,12 @@ main() {
     build_dhcpcd
     build_dropbear
     build_shadow
+    build_procps
     install_ca_certs
     stage_overlay_and_dirs
-    sync_to_disk
+    if [[ "${1:-}" != "--no-sync" ]]; then
+        sync_to_disk
+    fi
 }
 
 main "$@"
