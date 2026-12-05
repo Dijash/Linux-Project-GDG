@@ -9,7 +9,26 @@ fi
 # shellcheck source=/dev/null
 . "$ENV_FILE"
 
-swaymsg fullscreen enable >/dev/null 2>&1 || true
+if [ -z "${SWAYSOCK:-}" ]; then
+    SWAYSOCK="$(ls /tmp/runtime-*/sway-ipc.*.sock 2>/dev/null | head -n 1 || true)"
+    export SWAYSOCK
+fi
+if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -n "${SWAYSOCK:-}" ]; then
+    XDG_RUNTIME_DIR="$(dirname "$SWAYSOCK")"
+    export XDG_RUNTIME_DIR
+fi
+if [ -z "${WAYLAND_DISPLAY:-}" ]; then
+    WAYLAND_DISPLAY="wayland-1"
+    export WAYLAND_DISPLAY
+fi
+
+run_sway() {
+    if [ -n "${SWAYSOCK:-}" ]; then
+        su -s /bin/sh user -c "SWAYSOCK='$SWAYSOCK' WAYLAND_DISPLAY='$WAYLAND_DISPLAY' XDG_RUNTIME_DIR='$XDG_RUNTIME_DIR' swaymsg $1" >/dev/null 2>&1 || true
+    fi
+}
+
+run_sway "fullscreen enable"
 
 draw_progress() {
     local pct="$1"
@@ -39,7 +58,7 @@ if [ -f "/usr/share/zoneinfo/$SETUP_TZ" ]; then
     sudo ln -sf "/usr/share/zoneinfo/$SETUP_TZ" /etc/localtime
 fi
 printf "%s\n" "$SETUP_TZ" | sudo tee /etc/timezone >/dev/null
-swaymsg "input * xkb_layout $SETUP_KEYMAP" >/dev/null 2>&1 || true
+run_sway "\"input * xkb_layout $SETUP_KEYMAP\""
 sleep 0.3
 
 draw_progress 60 "Creating user account ($SETUP_USER) & home directory..."
@@ -76,6 +95,6 @@ sleep 0.3
 
 draw_progress 100 "Launching MALIK Linux desktop for $SETUP_USER..."
 sleep 0.4
-swaymsg exec 'gpanel >/tmp/gpanel.log 2>&1' >/dev/null 2>&1 || (gpanel >/tmp/gpanel.log 2>&1 &)
-swaymsg exec "foot -T \"MALIK\" --window-size-pixels=760x440 sudo -E -u \"$SETUP_USER\" env HOME=\"/home/$SETUP_USER\" USER=\"$SETUP_USER\" LOGNAME=\"$SETUP_USER\" sh -c 'cd \"/home/$SETUP_USER\" && /usr/bin/welcome-banner; exec bash -l'" >/dev/null 2>&1 || true
+run_sway "exec 'gpanel >/tmp/gpanel.log 2>&1'"
+run_sway "exec 'foot -T \"MALIK\" --window-size-pixels=760x440 sudo -u \"$SETUP_USER\" env HOME=\"/home/$SETUP_USER\" USER=\"$SETUP_USER\" LOGNAME=\"$SETUP_USER\" TERM=foot sh -c \"cd /home/$SETUP_USER && /usr/bin/welcome-banner; exec bash -l\"'"
 exit 0
