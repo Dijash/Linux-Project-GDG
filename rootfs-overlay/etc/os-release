@@ -1,0 +1,4 @@
+NAME="Custom x86_64 Linux"
+VERSION="0.1.0"
+ID=custom-linux
+PRETTY_NAME="Custom x86_64 Linux 0.1.0"
