@@ -1,0 +1,20 @@
+[binaries]
+c = '/home/senpai/Projects/Linux-Project-GDG/tools/bin/x86_64-custom-linux-gnu-gcc'
+cpp = '/home/senpai/Projects/Linux-Project-GDG/tools/bin/x86_64-custom-linux-gnu-g++'
+ar = '/home/senpai/Projects/Linux-Project-GDG/tools/bin/x86_64-custom-linux-gnu-ar'
+strip = '/home/senpai/Projects/Linux-Project-GDG/tools/bin/x86_64-custom-linux-gnu-strip'
+pkg-config = '/home/senpai/Projects/Linux-Project-GDG/scripts/cross-pkg-config.sh'
+pkgconfig = '/home/senpai/Projects/Linux-Project-GDG/scripts/cross-pkg-config.sh'
+wayland-scanner = '/home/senpai/Projects/Linux-Project-GDG/tools/bin/wayland-scanner'
+
+[built-in options]
+c_args = ['--sysroot=/home/senpai/Projects/Linux-Project-GDG/build/sysroot', '-I/home/senpai/Projects/Linux-Project-GDG/build/sysroot/usr/include']
+cpp_args = ['--sysroot=/home/senpai/Projects/Linux-Project-GDG/build/sysroot', '-I/home/senpai/Projects/Linux-Project-GDG/build/sysroot/usr/include']
+c_link_args = ['--sysroot=/home/senpai/Projects/Linux-Project-GDG/build/sysroot', '-L/home/senpai/Projects/Linux-Project-GDG/build/sysroot/usr/lib', '-Wl,-rpath-link,/home/senpai/Projects/Linux-Project-GDG/build/sysroot/usr/lib']
+cpp_link_args = ['--sysroot=/home/senpai/Projects/Linux-Project-GDG/build/sysroot', '-L/home/senpai/Projects/Linux-Project-GDG/build/sysroot/usr/lib', '-Wl,-rpath-link,/home/senpai/Projects/Linux-Project-GDG/build/sysroot/usr/lib']
+
+[host_machine]
+system = 'linux'
+cpu_family = 'x86_64'
+cpu = 'x86_64'
+endian = 'little'

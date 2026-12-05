@@ -222,6 +222,49 @@ build_libstdcxx_sysroot() {
     rm -rf "$src"
 }
 
+build_gcc_pass2() {
+    if [[ -f "$SYSROOT_DIR/usr/lib/libgcc_s.so.1" ]]; then
+        echo "[SKIP] GCC Pass 2 (libgcc_s + threaded libstdc++) already built"
+        return 0
+    fi
+    local src="$BUILD_DIR/gcc-${GCC_VER}"
+    rm -rf "$src"
+    tar -xf "$SOURCES_DIR/gcc-${GCC_VER}.tar.xz" -C "$BUILD_DIR"
+    tar -xf "$SOURCES_DIR/gmp-${GMP_VER}.tar.xz" -C "$src" && mv "$src/gmp-${GMP_VER}" "$src/gmp"
+    tar -xf "$SOURCES_DIR/mpfr-${MPFR_VER}.tar.xz" -C "$src" && mv "$src/mpfr-${MPFR_VER}" "$src/mpfr"
+    tar -xf "$SOURCES_DIR/mpc-${MPC_VER}.tar.gz" -C "$src" && mv "$src/mpc-${MPC_VER}" "$src/mpc"
+    sed -e '/m64=/s/lib64/lib/' -i.orig "$src/gcc/config/i386/t-linux64"
+
+    mkdir -p "$src/build"
+    pushd "$src/build" >/dev/null
+    CFLAGS="-O2 -std=gnu17" CXXFLAGS="-O2 -std=gnu++11" ../configure \
+        --target="$DISTRO_TGT" \
+        --prefix="$TOOLS_DIR" \
+        --with-sysroot="$SYSROOT_DIR" \
+        --with-native-system-header-dir=/usr/include \
+        --enable-default-pie \
+        --enable-default-ssp \
+        --disable-nls \
+        --disable-multilib \
+        --disable-libatomic \
+        --disable-libgomp \
+        --disable-libquadmath \
+        --disable-libssp \
+        --disable-libvtv \
+        --enable-languages=c,c++
+    make -j"$JOBS" all-gcc all-target-libgcc all-target-libstdc++-v3
+    make install-gcc install-target-libgcc
+    make DESTDIR="$SYSROOT_DIR" install-target-libstdc++-v3
+    cp -a "$TOOLS_DIR/$DISTRO_TGT/lib/libgcc_s.so"* "$SYSROOT_DIR/usr/lib/" 2>/dev/null || true
+    popd >/dev/null
+
+    mkdir -p "$TOOLS_DIR/$DISTRO_TGT/include"
+    if [[ -d "$SYSROOT_DIR$TOOLS_DIR/$DISTRO_TGT/include/c++" ]]; then
+        ln -snf "$SYSROOT_DIR$TOOLS_DIR/$DISTRO_TGT/include/c++" "$TOOLS_DIR/$DISTRO_TGT/include/c++"
+    fi
+    rm -rf "$src"
+}
+
 archive_sdk() {
     local sdk_tar="$IMAGES_DIR/sdk-toolchain-x86_64.tar.zst"
     echo "[SDK] Archiving tools/ into $sdk_tar..."
@@ -237,6 +280,7 @@ main() {
     install_kernel_headers
     build_glibc_sysroot
     build_libstdcxx_sysroot
+    build_gcc_pass2
     archive_sdk
 }
 

@@ -1,6 +1,8 @@
 root:x:0:
 tty:x:5:
 wheel:x:10:user
+video:x:27:user
+input:x:28:user
 dhcpcd:x:52:
 user:x:1000:
 nogroup:x:65534:
