@@ -3,6 +3,7 @@ export LANG=C.UTF-8
 export LC_ALL=C.UTF-8
 export EDITOR=nvim
 export VISUAL=nvim
+export PS1='\[\e[38;5;245m\]\w \[\e[38;5;252m\]) \[\e[0m\]'
 
 for script in /etc/profile.d/*.sh; do
     [ -r "$script" ] && . "$script"
