@@ -5,7 +5,12 @@ if [ -f /etc/os-release ]; then
     OS_NAME="${PRETTY_NAME:-$OS_NAME}"
 fi
 KERNEL_INFO="$(uname -srm)"
-IP_ADDR="$(ip -4 -o addr show eth0 2>/dev/null | awk '{print $4}' | head -n 1)"
+IP_ADDR=""
+for _ in 1 2 3 4 5 6; do
+    IP_ADDR="$(/sbin/ip -4 -o addr show eth0 2>/dev/null | awk '{print $4}' | head -n 1)"
+    [ -n "$IP_ADDR" ] && break
+    sleep 0.25
+done
 [ -n "$IP_ADDR" ] || IP_ADDR="offline"
 
 printf "\n"
@@ -15,8 +20,8 @@ printf "  +------------------------------------------------------------+\n"
 printf "  |  Kernel    : %-44s  |\n" "$KERNEL_INFO"
 printf "  |  Network   : %-44s  |\n" "eth0 ($IP_ADDR)"
 printf "  |  Install   : %-44s  |\n" "sudo install-distro"
-printf "  |  Updates   : %-44s  |\n" "sudo system-update (or sudo gpkg upgrade)"
-printf "  |  Packages  : %-44s  |\n" "sudo gpkg update && sudo gpkg install htop"
+printf "  |  Updates   : %-44s  |\n" "sudo pacman -Syu (or sudo system-update)"
+printf "  |  Packages  : %-44s  |\n" "sudo pacman -S htop"
 printf "  +------------------------------------------------------------+\n"
 printf "  |  Super+Enter   Terminal    |  Super+Space   App Launcher   |\n"
 printf "  |  Super+Q       Close Win   |  Super+F       Fullscreen     |\n"

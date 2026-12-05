@@ -1,0 +1,77 @@
+#!/bin/sh
+set -eu
+
+ENV_FILE="${1:-/tmp/malik-oobe.env}"
+if [ ! -f "$ENV_FILE" ]; then
+    echo "Missing OOBE environment file: $ENV_FILE" >&2
+    exit 1
+fi
+# shellcheck source=/dev/null
+. "$ENV_FILE"
+
+swaymsg fullscreen enable >/dev/null 2>&1 || true
+
+draw_progress() {
+    local pct="$1"
+    local msg="$2"
+    local filled=$((pct / 4))
+    local empty=$((25 - filled))
+    clear 2>/dev/null || printf '\033[2J\033[H'
+    printf "\n\n\n\n"
+    printf "          +--------------------------------------------------+\n"
+    printf "          |  MALIK Linux  ·  Preparing Your Desktop          |\n"
+    printf "          +--------------------------------------------------+\n\n"
+    printf "          %-50s\n\n" "$msg"
+    printf "          ["
+    i=0; while [ "$i" -lt "$filled" ]; do printf "#"; i=$((i + 1)); done
+    i=0; while [ "$i" -lt "$empty" ]; do printf "-"; i=$((i + 1)); done
+    printf "] %3d%%\n" "$pct"
+}
+
+draw_progress 15 "Applying system hostname & network identity..."
+printf "%s\n" "$SETUP_HOST" | sudo tee /etc/hostname >/dev/null
+sudo sh -c "printf '127.0.0.1   localhost\n127.0.1.1   %s\n::1         localhost ip6-localhost ip6-loopback\n' '$SETUP_HOST' > /etc/hosts"
+sudo hostname "$SETUP_HOST" 2>/dev/null || true
+sleep 0.3
+
+draw_progress 35 "Configuring timezone ($SETUP_TZ) & keymap ($SETUP_KEYMAP)..."
+if [ -f "/usr/share/zoneinfo/$SETUP_TZ" ]; then
+    sudo ln -sf "/usr/share/zoneinfo/$SETUP_TZ" /etc/localtime
+fi
+printf "%s\n" "$SETUP_TZ" | sudo tee /etc/timezone >/dev/null
+swaymsg "input * xkb_layout $SETUP_KEYMAP" >/dev/null 2>&1 || true
+sleep 0.3
+
+draw_progress 60 "Creating user account ($SETUP_USER) & home directory..."
+if ! id "$SETUP_USER" >/dev/null 2>&1; then
+    sudo sh -c "
+        next_uid=1001
+        while awk -F: -v u=\$next_uid '\$3==u{found=1} END{exit !found}' /etc/passwd; do
+            next_uid=\$((next_uid + 1))
+        done
+        echo '$SETUP_USER:x:'\$next_uid':'\$next_uid':$SETUP_FULLNAME:/home/$SETUP_USER:/bin/bash' >> /etc/passwd
+        echo '$SETUP_USER:x:'\$next_uid':' >> /etc/group
+        echo '$SETUP_USER:!:20000:0:99999:7:::' >> /etc/shadow
+        for grp in wheel video input audio; do
+            sed -i \"s/^\\(\${grp}:[^:]*:[^:]*:\\)\\(.*\\)/\\1\\2,$SETUP_USER/; s/:,/:/g\" /etc/group
+        done
+        mkdir -p /home/$SETUP_USER
+        cp -a /etc/skel/. /home/$SETUP_USER/ 2>/dev/null || true
+        chown -R \$next_uid:\$next_uid /home/$SETUP_USER
+    "
+fi
+printf "%s:%s\nroot:%s\n" "$SETUP_USER" "$SETUP_PASS" "$SETUP_ROOT_PASS" | sudo chpasswd 2>/dev/null || true
+sleep 0.3
+
+draw_progress 85 "Finalizing desktop & pacman configuration..."
+if [ "${SETUP_DEV:-1}" = "1" ]; then
+    sudo mkdir -p /var/lib/pacman/sync /var/lib/pacman/local
+fi
+sudo touch /etc/malik-setup-done
+rm -f "$ENV_FILE"
+sleep 0.3
+
+draw_progress 100 "Launching MALIK Linux desktop..."
+sleep 0.4
+(gpanel >/tmp/gpanel.log 2>&1 &)
+exec foot -T "MALIK" --window-size-pixels=760x440 sh -c "/usr/bin/welcome-banner; exec bash"

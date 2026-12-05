@@ -35,7 +35,7 @@ download_file() {
 build_recipe() {
     local recipe="$1"
     (
-        unset PKG_NAME PKG_VER PKG_DESC PKG_DEPS PKG_URL PKG_SHA256 PKG_TARBALL PKG_LOCAL
+        unset PKG_NAME PKG_VER PKG_DESC PKG_DEPS PKG_URL PKG_SHA256 PKG_TARBALL PKG_LOCAL PKG_NO_STRIP
         unset -f build_pkg build 2>/dev/null || true
         export PKG_SYSROOT="$SYSROOT_DIR"
         export BUILD_TRIPLET
@@ -44,9 +44,12 @@ build_recipe() {
         # shellcheck source=/dev/null
         source "$recipe"
 
+        local pacman_ver="$PKG_VER"
+        [[ "$pacman_ver" == *-* ]] || pacman_ver="${pacman_ver}-1"
+
         local stage="$WORK_DIR/${PKG_NAME}-stage"
         local pkg_src="$WORK_DIR/${PKG_NAME}-src"
-        local out_tar="$REPO_DIR/${PKG_NAME}-${PKG_VER}.tar.zst"
+        local out_tar="$REPO_DIR/${PKG_NAME}-${pacman_ver}-x86_64.pkg.tar.zst"
 
         rm -rf "$stage" "$pkg_src"
         mkdir -p "$stage" "$pkg_src"
@@ -55,7 +58,9 @@ build_recipe() {
             local tarball="${PKG_TARBALL:-$(basename "$PKG_URL")}"
             local tarball_path="$SOURCES_DIR/$tarball"
             download_file "$PKG_URL" "$tarball_path" "$PKG_SHA256"
-            tar -xf "$tarball_path" -C "$pkg_src" --strip-components=1
+            local strip_arg="--strip-components=1"
+            [[ "${PKG_NO_STRIP:-0}" -eq 1 ]] && strip_arg=""
+            tar -xf "$tarball_path" -C "$pkg_src" $strip_arg
         fi
 
         echo "[PKG] Building ${PKG_NAME}-${PKG_VER}..."
@@ -71,51 +76,38 @@ build_recipe() {
         fi
         popd >/dev/null
 
+        local inst_size
+        inst_size="$(du -sb "$stage" | awk '{print $1}')"
+        {
+            echo "pkgname = ${PKG_NAME}"
+            echo "pkgbase = ${PKG_NAME}"
+            echo "pkgver = ${pacman_ver}"
+            echo "pkgdesc = ${PKG_DESC:-MALIK Linux package}"
+            echo "url = https://github.com/Dijash/Linux-Project-GDG"
+            echo "builddate = $(date +%s)"
+            echo "packager = MALIK Linux Builder <builder@malik.local>"
+            echo "size = ${inst_size}"
+            echo "arch = x86_64"
+            for dep in ${PKG_DEPS:-}; do
+                echo "depend = ${dep}"
+            done
+        } > "$stage/.PKGINFO"
+
         echo "[PKG] Packing $out_tar..."
-        tar -I 'zstd -T0 -3' -cf "$out_tar" -C "$stage" .
+        (
+            cd "$stage"
+            shopt -s dotglob nullglob
+            tar -I 'zstd -T0 -3' -cf "$out_tar" *
+        )
         rm -rf "$pkg_src"
     )
 }
 
-generate_index() {
-    echo "[REPO] Generating $REPO_DIR/INDEX.json..."
-    python3 - "$PACKAGES_DIR" "$REPO_DIR" <<'PYEOF'
-import hashlib, json, os, subprocess, sys
-
-pkgs_dir, repo_dir = sys.argv[1], sys.argv[2]
-entries = []
-
-for name in sorted(os.listdir(pkgs_dir)):
-    recipe = os.path.join(pkgs_dir, name, "recipe.sh")
-    if not os.path.isfile(recipe):
-        continue
-    out = subprocess.check_output(
-        ["bash", "-c", f'source "{recipe}"; printf "%s\\n%s\\n%s\\n%s" "$PKG_NAME" "$PKG_VER" "${{PKG_DEPS[*]}}" "$PKG_DESC"'],
-        text=True
-    ).split("\n")
-    pkg_name, pkg_ver, pkg_deps, pkg_desc = out[0], out[1], out[2], out[3]
-    filename = f"{pkg_name}-{pkg_ver}.tar.zst"
-    filepath = os.path.join(repo_dir, filename)
-    if not os.path.isfile(filepath):
-        continue
-    h = hashlib.sha256()
-    with open(filepath, "rb") as f:
-        for chunk in iter(lambda: f.read(65536), b""):
-            h.update(chunk)
-    entries.append({
-        "name": pkg_name,
-        "version": pkg_ver,
-        "filename": filename,
-        "sha256": h.hexdigest(),
-        "depends": pkg_deps,
-        "description": pkg_desc,
-    })
-
-with open(os.path.join(repo_dir, "INDEX.json"), "w") as f:
-    json.dump({"packages": entries}, f, indent=2)
-    f.write("\n")
-print(f"[REPO] Indexed {len(entries)} packages.")
-PYEOF
+generate_repo_db() {
+    echo "[REPO] Generating pacman database $REPO_DIR/malik.db.tar.zst..."
+    rm -f "$REPO_DIR"/malik.db* "$REPO_DIR"/malik.files* "$REPO_DIR/INDEX.json"
+    repo-add "$REPO_DIR/malik.db.tar.zst" "$REPO_DIR"/*.pkg.tar.zst
+    ls -lh "$REPO_DIR"
 }
 
 main() {
@@ -124,13 +116,13 @@ main() {
             build_recipe "$PACKAGES_DIR/$pkg/recipe.sh"
         done
     else
-        for pkg in ncurses iputils cmatrix htop base-kernel base-desktop; do
+        for pkg in ncurses iputils cmatrix htop fish btop neovim aur-helper base-devel visual-studio-code-bin base-kernel base-desktop; do
             if [[ -f "$PACKAGES_DIR/$pkg/recipe.sh" ]]; then
                 build_recipe "$PACKAGES_DIR/$pkg/recipe.sh"
             fi
         done
     fi
-    generate_index
+    generate_repo_db
 }
 
 main "$@"

@@ -18,6 +18,7 @@ mkdir -p /run/dhcpcd
 if [ -f /etc/hostname ]; then
     cat /etc/hostname > /proc/sys/kernel/hostname
 fi
+command -v malik-splash >/dev/null 2>&1 && malik-splash 20 || true
 
 # Start eudev & seatd when installed (populates /dev/dri and /dev/input)
 if command -v udevd >/dev/null 2>&1; then
@@ -28,6 +29,12 @@ if command -v udevd >/dev/null 2>&1; then
 fi
 if command -v seatd >/dev/null 2>&1; then
     seatd -g video >/var/log/seatd.log 2>&1 &
+fi
+command -v malik-splash >/dev/null 2>&1 && malik-splash 50 || true
+
+if command -v dbus-daemon >/dev/null 2>&1; then
+    mkdir -p /run/dbus
+    dbus-daemon --system --fork 2>/dev/null || true
 fi
 
 # Loopback networking & allow unprivileged/ICMP ping sockets
@@ -46,6 +53,7 @@ mkdir -p /var/lib/dhcpcd /run/dhcpcd
 if command -v dhcpcd >/dev/null 2>&1; then
     dhcpcd -4 -q -t 5 eth0 2>/dev/null || dhcpcd -4 -b -q eth0 2>/dev/null || true
 fi
+command -v malik-splash >/dev/null 2>&1 && malik-splash 85 || true
 
 # Ensure DNS fallback for QEMU user-mode networking
 if [ ! -s /etc/resolv.conf ]; then
@@ -58,3 +66,4 @@ if command -v dropbear >/dev/null 2>&1; then
     [ -f /etc/dropbear/dropbear_rsa_host_key ] || dropbearkey -t rsa -f /etc/dropbear/dropbear_rsa_host_key >/dev/null 2>&1
     dropbear -R -E 2>/dev/null || true
 fi
+command -v malik-splash >/dev/null 2>&1 && malik-splash 100 || true

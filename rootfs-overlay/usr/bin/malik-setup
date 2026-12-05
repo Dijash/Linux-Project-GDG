@@ -1,0 +1,128 @@
+#!/bin/sh
+set -eu
+
+draw_header() {
+    clear 2>/dev/null || printf '\033[2J\033[H'
+    printf "\n"
+    printf "  +------------------------------------------------------------+\n"
+    printf "  |  MALIK Linux 0.1.0  ·  First-Boot Setup (OOBE)             |\n"
+    printf "  +------------------------------------------------------------+\n\n"
+}
+
+validate_user() {
+    printf "%s" "$1" | grep -Eq '^[a-z_][a-z0-9_-]{0,30}$'
+}
+
+validate_host() {
+    printf "%s" "$1" | grep -Eq '^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$'
+}
+
+read_secret() {
+    stty -echo 2>/dev/null || true
+    IFS= read -r val || val=""
+    stty echo 2>/dev/null || true
+    printf "\n" >&2
+    printf "%s" "$val"
+}
+
+draw_header
+echo "  1) Mode Selection"
+echo "     [1] Try Live Session (configure account & enter desktop)"
+echo "     [2] Install Permanently to Disk (install-distro)"
+printf "\n  Select mode [1]: "
+IFS= read -r MODE_CHOICE || MODE_CHOICE=""
+if [ "${MODE_CHOICE:-1}" = "2" ]; then
+    exec sudo /usr/sbin/install-distro
+fi
+
+draw_header
+echo "  2) System Identity"
+while true; do
+    printf "  Hostname [malik-linux]: "
+    IFS= read -r SETUP_HOST || SETUP_HOST=""
+    SETUP_HOST="${SETUP_HOST:-malik-linux}"
+    if validate_host "$SETUP_HOST"; then
+        break
+    fi
+    echo "  Invalid hostname (use letters, digits, hyphens)."
+done
+
+echo ""
+echo "  Common Timezones: UTC, Asia/Kathmandu, America/New_York, Europe/London"
+printf "  Timezone [UTC]: "
+IFS= read -r SETUP_TZ || SETUP_TZ=""
+SETUP_TZ="${SETUP_TZ:-UTC}"
+
+printf "  Keyboard Layout (us, uk, de, fr) [us]: "
+IFS= read -r SETUP_KEYMAP || SETUP_KEYMAP=""
+SETUP_KEYMAP="${SETUP_KEYMAP:-us}"
+
+draw_header
+echo "  3) User Account & Security"
+printf "  Full Name [Malik User]: "
+IFS= read -r SETUP_FULLNAME || SETUP_FULLNAME=""
+SETUP_FULLNAME="${SETUP_FULLNAME:-Malik User}"
+
+while true; do
+    printf "  Linux Username [malik]: "
+    IFS= read -r SETUP_USER || SETUP_USER=""
+    SETUP_USER="${SETUP_USER:-malik}"
+    if validate_user "$SETUP_USER"; then
+        break
+    fi
+    echo "  Invalid username (lowercase letters, digits, _ or -)."
+done
+
+while true; do
+    printf "  Password for %s: " "$SETUP_USER"
+    SETUP_PASS="$(read_secret)"
+    if [ -z "$SETUP_PASS" ]; then
+        echo "  Password cannot be empty."
+        continue
+    fi
+    printf "  Confirm password: "
+    SETUP_PASS2="$(read_secret)"
+    if [ "$SETUP_PASS" = "$SETUP_PASS2" ]; then
+        break
+    fi
+    echo "  Passwords do not match. Try again."
+done
+
+printf "  Use the same password for root? [Y/n]: "
+IFS= read -r SAME_ROOT || SAME_ROOT=""
+if [ "${SAME_ROOT:-y}" = "n" ] || [ "${SAME_ROOT:-y}" = "N" ]; then
+    while true; do
+        printf "  Root password: "
+        SETUP_ROOT_PASS="$(read_secret)"
+        [ -n "$SETUP_ROOT_PASS" ] || { echo "  Password cannot be empty."; continue; }
+        printf "  Confirm root password: "
+        SETUP_ROOT_PASS2="$(read_secret)"
+        [ "$SETUP_ROOT_PASS" = "$SETUP_ROOT_PASS2" ] && break
+        echo "  Passwords do not match."
+    done
+else
+    SETUP_ROOT_PASS="$SETUP_PASS"
+fi
+
+draw_header
+echo "  4) Optional Developer Bundle"
+printf "  Pre-enable [malik] pacman repos & desktop autostart? [Y/n]: "
+IFS= read -r DEV_TOGGLE || DEV_TOGGLE=""
+SETUP_DEV="1"
+if [ "${DEV_TOGGLE:-y}" = "n" ] || [ "${DEV_TOGGLE:-y}" = "N" ]; then
+    SETUP_DEV="0"
+fi
+
+umask 077
+cat <<EOF > /tmp/malik-oobe.env
+SETUP_HOST='$SETUP_HOST'
+SETUP_TZ='$SETUP_TZ'
+SETUP_KEYMAP='$SETUP_KEYMAP'
+SETUP_FULLNAME='$SETUP_FULLNAME'
+SETUP_USER='$SETUP_USER'
+SETUP_PASS='$SETUP_PASS'
+SETUP_ROOT_PASS='$SETUP_ROOT_PASS'
+SETUP_DEV='$SETUP_DEV'
+EOF
+
+exec /usr/bin/malik-loading /tmp/malik-oobe.env

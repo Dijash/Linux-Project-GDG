@@ -1,0 +1,15 @@
+# Minimal Swiss-Grid wallpaper
+if command -v swaybg >/dev/null 2>&1; then
+    swaybg -i /usr/share/backgrounds/default.png -m fill >/dev/null 2>&1 &
+fi
+
+# Wait briefly for Wayland socket, then launch top panel and compact welcome terminal
+(
+    sleep 0.5
+    if command -v gpanel >/dev/null 2>&1; then
+        gpanel >/tmp/gpanel.log 2>&1 &
+    fi
+    if command -v foot >/dev/null 2>&1; then
+        foot -T "MALIK" --window-size-pixels=760x440 sh -c '/usr/bin/welcome-banner; exec bash' >/tmp/foot.log 2>&1 &
+    fi
+) &

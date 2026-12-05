@@ -17,7 +17,7 @@ jobs:
       - name: Check Bash and POSIX script syntax
         run: |
           bash -n scripts/*.sh
-          sh -n rootfs-overlay/usr/bin/gpkg rootfs-overlay/usr/bin/system-update rootfs-overlay/usr/sbin/install-distro
+          sh -n rootfs-overlay/usr/bin/system-update rootfs-overlay/usr/sbin/install-distro
           for r in packages/*/recipe.sh; do
             bash -n "$r"
           done
@@ -31,7 +31,7 @@ jobs:
           docker run --rm -v "$PWD":/workspace custom-distro-builder bash -c '
             test -f config/kernel/x86_64.config
             test -f config/packages/desktop.list
-            test -x rootfs-overlay/usr/bin/gpkg
+            test -f rootfs-overlay/etc/pacman.conf
             test -x rootfs-overlay/usr/sbin/install-distro
             grep -q "CONFIG_SQUASHFS=y" config/kernel/x86_64.config
             grep -q "CONFIG_OVERLAY_FS=y" config/kernel/x86_64.config
@@ -50,7 +50,7 @@ jobs:
       - name: Build reproducible builder container
         run: docker build -t custom-distro-builder -f docker/Dockerfile .
 
-      - name: Build distro, gpkg repo, and Live ISO
+      - name: Build distro, pacman repo, and Live ISO
         run: |
           docker run --rm -v "$PWD":/workspace custom-distro-builder bash -c '
             ./scripts/01-build-core.sh
@@ -64,11 +64,12 @@ jobs:
             ./scripts/07-build-live-iso.sh
           '
 
-      - name: Publish GitHub Release with ISO and gpkg repository
+      - name: Publish GitHub Release with ISO and pacman repository
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            images/custom-linux-x86_64.iso
-            images/custom-linux-x86_64.iso.sha256
-            images/repo/*.tar.zst
-            images/repo/INDEX.json
+            images/malik-x86_64.iso
+            images/malik-x86_64.iso.sha256
+            images/repo/*.pkg.tar.zst
+            images/repo/malik.db*
+            images/repo/malik.files*

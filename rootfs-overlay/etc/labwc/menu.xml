@@ -7,8 +7,8 @@
     <item label="Files (nnn)">
       <action name="Execute" command="foot -e nnn" />
     </item>
-    <item label="Editor (nano)">
-      <action name="Execute" command="foot -e nano" />
+    <item label="Editor (nvim)">
+      <action name="Execute" command="foot -e nvim" />
     </item>
     <item label="System Monitor (htop)">
       <action name="Execute" command="foot -e htop" />

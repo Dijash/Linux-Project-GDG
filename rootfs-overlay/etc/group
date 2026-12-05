@@ -13,5 +13,6 @@ audio:x:29:user
 sgx:x:30:
 kvm:x:36:
 dhcpcd:x:52:
+messagebus:x:81:
 user:x:1000:
 nogroup:x:65534:

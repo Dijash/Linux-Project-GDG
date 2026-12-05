@@ -41,12 +41,12 @@ set default=0
 set timeout=3
 
 menuentry "Boot MALIK Live" {
-    linux /boot/vmlinuz boot=live quiet console=ttyS0
+    linux /boot/vmlinuz boot=live quiet splash console=ttyS0
     initrd /boot/initramfs.cpio.gz
 }
 
 menuentry "Boot MALIK Live (Safe Graphics / Serial)" {
-    linux /boot/vmlinuz boot=live nomodeset console=ttyS0
+    linux /boot/vmlinuz boot=live nomodeset quiet splash console=ttyS0
     initrd /boot/initramfs.cpio.gz
 }
 EOF
