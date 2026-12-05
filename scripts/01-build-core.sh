@@ -70,7 +70,10 @@ build_kernel() {
         --enable OVERLAY_FS \
         --enable VIRTIO_PCI \
         --enable VIRTIO_BLK \
-        --enable VIRTIO_NET
+        --enable VIRTIO_NET \
+        --enable SQUASHFS \
+        --enable SQUASHFS_ZSTD \
+        --enable SQUASHFS_XZ
 
     make ARCH=x86_64 olddefconfig
     cp .config "$KERNEL_CFG_OUT"
@@ -125,13 +128,53 @@ echo "  Welcome to Custom x86_64 Linux (LTS)   "
 echo "========================================="
 
 ROOT_PARAM=""
+BOOT_MODE=""
 for arg in $(cat /proc/cmdline); do
     case "$arg" in
         root=*) ROOT_PARAM="${arg#root=}" ;;
+        boot=*) BOOT_MODE="${arg#boot=}" ;;
     esac
 done
 
-if [ -n "$ROOT_PARAM" ]; then
+switch_to_root() {
+    mkdir -p /mnt/root/dev /mnt/root/proc /mnt/root/sys
+    mount --move /dev /mnt/root/dev
+    mount --move /proc /mnt/root/proc
+    mount --move /sys /mnt/root/sys
+    if [ -x /mnt/root/sbin/init ]; then
+        exec switch_root /mnt/root /sbin/init
+    else
+        exec switch_root /mnt/root /bin/sh
+    fi
+}
+
+if [ "$BOOT_MODE" = "live" ]; then
+    mkdir -p /mnt/cdrom /mnt/squash /mnt/overlay /mnt/root
+    FOUND_ISO=0
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        for dev in /dev/sr* /dev/sd* /dev/vd* /dev/nvme*n*; do
+            [ -b "$dev" ] || continue
+            if mount -o ro "$dev" /mnt/cdrom 2>/dev/null; then
+                if [ -f /mnt/cdrom/live/filesystem.squashfs ]; then
+                    FOUND_ISO=1
+                    break
+                fi
+                umount /mnt/cdrom 2>/dev/null || true
+            fi
+        done
+        [ "$FOUND_ISO" -eq 1 ] && break
+        sleep 0.5
+    done
+
+    if [ "$FOUND_ISO" -eq 1 ]; then
+        mount -t squashfs -o ro,loop /mnt/cdrom/live/filesystem.squashfs /mnt/squash
+        mount -t tmpfs tmpfs /mnt/overlay
+        mkdir -p /mnt/overlay/upper /mnt/overlay/work
+        mount -t overlay overlay -o lowerdir=/mnt/squash,upperdir=/mnt/overlay/upper,workdir=/mnt/overlay/work /mnt/root
+        switch_to_root
+    fi
+    echo "Warning: Live ISO media (/live/filesystem.squashfs) not found, dropping to shell."
+elif [ -n "$ROOT_PARAM" ]; then
     mkdir -p /mnt/root
     ROOT_DEV=""
     for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -146,15 +189,7 @@ if [ -n "$ROOT_PARAM" ]; then
     done
 
     if [ -n "$ROOT_DEV" ] && mount "$ROOT_DEV" /mnt/root; then
-        mkdir -p /mnt/root/dev /mnt/root/proc /mnt/root/sys
-        mount --move /dev /mnt/root/dev
-        mount --move /proc /mnt/root/proc
-        mount --move /sys /mnt/root/sys
-        if [ -x /mnt/root/sbin/init ]; then
-            exec switch_root /mnt/root /sbin/init
-        else
-            exec switch_root /mnt/root /bin/sh
-        fi
+        switch_to_root
     fi
     echo "Warning: Failed to mount root ($ROOT_PARAM), dropping to initramfs shell."
 fi

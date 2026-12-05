@@ -1,0 +1,6 @@
+wayland
+libdrm
+libxkbcommon
+seatd
+weston
+foot
