@@ -1,9 +1,14 @@
-# Start desktop panel if installed
-if command -v sfwbar >/dev/null 2>&1; then
-    sfwbar >/tmp/sfwbar.log 2>&1 &
+# Solid obsidian background
+if command -v swaybg >/dev/null 2>&1; then
+    swaybg -c '#0D0D0D' >/dev/null 2>&1 &
 fi
 
-# Open welcome terminal on startup
+# 28px Swiss-Grid top status panel
+if command -v gpanel >/dev/null 2>&1; then
+    gpanel >/tmp/gpanel.log 2>&1 &
+fi
+
+# Welcome terminal with system info banner
 if command -v foot >/dev/null 2>&1; then
-    foot >/tmp/foot.log 2>&1 &
+    foot -T "Custom Linux" sh -c '/usr/bin/welcome-banner; exec bash' >/tmp/foot.log 2>&1 &
 fi
