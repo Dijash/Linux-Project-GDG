@@ -8,12 +8,23 @@ REPOS_CONF="/etc/gpkg/repos.conf"
 
 mkdir -p "$DB_DIR" "$CACHE_DIR"
 
-get_repo_url() {
+get_repos() {
     if [ -f "$REPOS_CONF" ]; then
-        grep -v '^[[:space:]]*#' "$REPOS_CONF" | grep -v '^[[:space:]]*$' | head -n 1
+        grep -v '^[[:space:]]*#' "$REPOS_CONF" | grep -v '^[[:space:]]*$'
     else
         echo "http://10.0.2.2:8000"
     fi
+}
+
+fetch_from_repos() {
+    local rel_path="$1"
+    local dest="$2"
+    for repo in $(get_repos); do
+        if curl -fsSL "${repo%/}/${rel_path}" -o "$dest" 2>/dev/null; then
+            return 0
+        fi
+    done
+    return 1
 }
 
 require_index() {
@@ -36,10 +47,12 @@ parse_index() {
 }
 
 cmd_update() {
-    local repo
-    repo="$(get_repo_url)"
-    echo "Updating package index from $repo..."
-    curl -fsSL "$repo/INDEX.json" -o "$INDEX_FILE.tmp"
+    echo "Updating package index..."
+    if ! fetch_from_repos "INDEX.json" "$INDEX_FILE.tmp"; then
+        rm -f "$INDEX_FILE.tmp"
+        echo "Error: Failed to fetch INDEX.json from any configured repository." >&2
+        exit 1
+    fi
     mv "$INDEX_FILE.tmp" "$INDEX_FILE"
     echo "Updated: $(parse_index | wc -l) packages available."
 }
@@ -49,7 +62,7 @@ cmd_search() {
     local term="${1:-}"
     parse_index | awk -F'|' -v t="$term" '
     t == "" || tolower($1) ~ tolower(t) || tolower($6) ~ tolower(t) {
-        printf "%-15s %-10s %s\n", $1, $2, $6
+        printf "%-15s %-12s %s\n", $1, $2, $6
     }'
 }
 
@@ -62,7 +75,8 @@ cmd_list() {
 
 install_one() {
     local pkg="$1"
-    if [ -f "$DB_DIR/$pkg.meta" ]; then
+    local force="${2:-0}"
+    if [ "$force" -eq 0 ] && [ -f "$DB_DIR/$pkg.meta" ]; then
         echo "[gpkg] $pkg is already installed."
         return 0
     fi
@@ -82,21 +96,28 @@ install_one() {
     desc="$(echo "$entry" | cut -d'|' -f6)"
 
     for dep in $deps; do
-        [ -n "$dep" ] && install_one "$dep"
+        [ -n "$dep" ] && install_one "$dep" 0
     done
 
-    local repo tmp_pkg
-    repo="$(get_repo_url)"
-    tmp_pkg="/tmp/$file"
+    local tmp_pkg="/tmp/$file"
     echo "[gpkg] Downloading $pkg-$ver ($file)..."
-    curl -fsSL "$repo/$file" -o "$tmp_pkg"
+    if ! fetch_from_repos "$file" "$tmp_pkg"; then
+        rm -f "$tmp_pkg"
+        echo "Error: Failed to download $file from any repository." >&2
+        exit 1
+    fi
 
     echo "[gpkg] Verifying SHA256..."
     echo "$sha  $tmp_pkg" | sha256sum -c - >/dev/null
 
     echo "[gpkg] Installing $pkg-$ver..."
     tar --zstd -tf "$tmp_pkg" > "$DB_DIR/$pkg.files"
-    tar --zstd -xf "$tmp_pkg" -C /
+    tar --zstd -xf "$tmp_pkg" -C / \
+        --exclude='./etc/passwd' --exclude='etc/passwd' \
+        --exclude='./etc/shadow' --exclude='etc/shadow' \
+        --exclude='./etc/group'  --exclude='etc/group' \
+        --exclude='./etc/hostname' --exclude='etc/hostname' \
+        --exclude='./etc/fstab' --exclude='etc/fstab'
     rm -f "$tmp_pkg"
 
     cat <<EOF > "$DB_DIR/$pkg.meta"
@@ -116,8 +137,40 @@ cmd_install() {
         exit 1
     fi
     for pkg in "$@"; do
-        install_one "$pkg"
+        install_one "$pkg" 0
     done
+}
+
+cmd_upgrade() {
+    require_index
+    local upgraded=0
+    local kernel_updated=0
+
+    for meta in "$DB_DIR"/*.meta; do
+        [ -f "$meta" ] || continue
+        local pkg inst_ver entry repo_ver
+        pkg="$(awk -F'=' '/^NAME=/{print $2}' "$meta")"
+        inst_ver="$(awk -F'=' '/^VERSION=/{print $2}' "$meta")"
+        entry="$(parse_index | awk -F'|' -v p="$pkg" '$1 == p {print; exit}')"
+        [ -n "$entry" ] || continue
+        repo_ver="$(echo "$entry" | cut -d'|' -f2)"
+
+        if [ "$inst_ver" != "$repo_ver" ]; then
+            echo "[gpkg] Upgrading $pkg: $inst_ver -> $repo_ver"
+            install_one "$pkg" 1
+            upgraded=$((upgraded + 1))
+            [ "$pkg" = "base-kernel" ] && kernel_updated=1
+        fi
+    done
+
+    if [ "$upgraded" -eq 0 ]; then
+        echo "[gpkg] All packages are up to date."
+    else
+        echo "[gpkg] Upgraded $upgraded package(s)."
+        if [ "$kernel_updated" -eq 1 ]; then
+            echo "Kernel updated — reboot to apply"
+        fi
+    fi
 }
 
 cmd_remove() {
@@ -146,7 +199,7 @@ cmd_remove() {
 }
 
 usage() {
-    echo "Usage: gpkg {update|install|remove|search|list} [args...]"
+    echo "Usage: gpkg {update|upgrade|install|remove|search|list} [args...]"
     exit 1
 }
 
@@ -156,6 +209,7 @@ shift
 
 case "$cmd" in
     update)  cmd_update ;;
+    upgrade) cmd_upgrade ;;
     install) cmd_install "$@" ;;
     remove)  cmd_remove "$@" ;;
     search)  cmd_search "${1:-}" ;;

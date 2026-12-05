@@ -35,7 +35,7 @@ download_file() {
 build_recipe() {
     local recipe="$1"
     (
-        unset PKG_NAME PKG_VER PKG_DESC PKG_DEPS PKG_URL PKG_SHA256 PKG_TARBALL
+        unset PKG_NAME PKG_VER PKG_DESC PKG_DEPS PKG_URL PKG_SHA256 PKG_TARBALL PKG_LOCAL
         unset -f build_pkg build 2>/dev/null || true
         export PKG_SYSROOT="$SYSROOT_DIR"
         export BUILD_TRIPLET
@@ -44,17 +44,19 @@ build_recipe() {
         # shellcheck source=/dev/null
         source "$recipe"
 
-        local tarball="${PKG_TARBALL:-$(basename "$PKG_URL")}"
-        local tarball_path="$SOURCES_DIR/$tarball"
-        download_file "$PKG_URL" "$tarball_path" "$PKG_SHA256"
-
         local stage="$WORK_DIR/${PKG_NAME}-stage"
         local pkg_src="$WORK_DIR/${PKG_NAME}-src"
         local out_tar="$REPO_DIR/${PKG_NAME}-${PKG_VER}.tar.zst"
 
         rm -rf "$stage" "$pkg_src"
         mkdir -p "$stage" "$pkg_src"
-        tar -xf "$tarball_path" -C "$pkg_src" --strip-components=1
+
+        if [[ "${PKG_LOCAL:-0}" -ne 1 ]]; then
+            local tarball="${PKG_TARBALL:-$(basename "$PKG_URL")}"
+            local tarball_path="$SOURCES_DIR/$tarball"
+            download_file "$PKG_URL" "$tarball_path" "$PKG_SHA256"
+            tar -xf "$tarball_path" -C "$pkg_src" --strip-components=1
+        fi
 
         echo "[PKG] Building ${PKG_NAME}-${PKG_VER}..."
         pushd "$pkg_src" >/dev/null
@@ -122,7 +124,7 @@ main() {
             build_recipe "$PACKAGES_DIR/$pkg/recipe.sh"
         done
     else
-        for pkg in ncurses iputils cmatrix htop; do
+        for pkg in ncurses iputils cmatrix htop base-kernel base-desktop; do
             if [[ -f "$PACKAGES_DIR/$pkg/recipe.sh" ]]; then
                 build_recipe "$PACKAGES_DIR/$pkg/recipe.sh"
             fi

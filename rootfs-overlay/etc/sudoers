@@ -3,4 +3,4 @@ Defaults secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
 
 root ALL=(ALL:ALL) ALL
 %wheel ALL=(ALL:ALL) ALL
-%wheel ALL=(ALL:ALL) NOPASSWD: /usr/bin/gpkg
+%wheel ALL=(ALL:ALL) NOPASSWD: /usr/bin/gpkg, /usr/bin/system-update

@@ -124,9 +124,11 @@ build_curl() {
 }
 
 stage_gpkg_and_ssh_key() {
-    chmod 0755 "$OVERLAY_DIR/usr/bin/gpkg"
+    chmod 0755 "$OVERLAY_DIR/usr/bin/gpkg" "$OVERLAY_DIR/usr/bin/system-update"
     mkdir -p "$NATIVE_ROOTFS/var/lib/gpkg/db" "$NATIVE_ROOTFS/etc/gpkg" "$NATIVE_ROOTFS/root/.ssh"
+    chmod 0644 "$NATIVE_ROOTFS/etc/sudoers" 2>/dev/null || true
     cp -a "$OVERLAY_DIR"/. "$NATIVE_ROOTFS/"
+    [[ -f "$NATIVE_ROOTFS/etc/sudoers" ]] && chmod 0440 "$NATIVE_ROOTFS/etc/sudoers"
 
     if [[ ! -f "$TEST_KEY" ]]; then
         ssh-keygen -t ed25519 -N "" -f "$TEST_KEY" -q
@@ -135,6 +137,30 @@ stage_gpkg_and_ssh_key() {
     chmod 0700 "$NATIVE_ROOTFS/root/.ssh"
     chmod 0600 "$NATIVE_ROOTFS/root/.ssh/authorized_keys"
     echo "[OK] Staged gpkg, repos.conf, and test SSH key into $NATIVE_ROOTFS"
+}
+
+seed_base_pkg_db() {
+    local repo_dir="$IMAGES_DIR/repo"
+    local db_dir="$NATIVE_ROOTFS/var/lib/gpkg/db"
+    mkdir -p "$db_dir"
+    for pkg in base-kernel base-desktop; do
+        local recipe="$DISTRO_ROOT/packages/$pkg/recipe.sh"
+        [[ -f "$recipe" ]] || continue
+        local ver desc deps archive
+        ver="$(bash -c "source \"$recipe\"; echo \"\$PKG_VER\"")"
+        desc="$(bash -c "source \"$recipe\"; echo \"\$PKG_DESC\"")"
+        deps="$(bash -c "source \"$recipe\"; echo \"\${PKG_DEPS:-}\"")"
+        archive="$repo_dir/${pkg}-${ver}.tar.zst"
+        [[ -f "$archive" ]] || continue
+        tar --zstd -tf "$archive" > "$db_dir/${pkg}.files"
+        cat <<EOF > "$db_dir/${pkg}.meta"
+NAME=${pkg}
+VERSION=${ver}
+DESCRIPTION=${desc}
+DEPENDS=${deps}
+EOF
+    done
+    echo "[OK] Seeded baseline gpkg DB (base-kernel, base-desktop)"
 }
 
 sync_to_disk() {
@@ -191,6 +217,7 @@ main() {
     build_curl
     stage_gpkg_and_ssh_key
     "$DISTRO_ROOT/scripts/pkg-build.sh"
+    seed_base_pkg_db
 
     if [[ "${1:-}" != "--no-sync" ]]; then
         sync_to_disk
