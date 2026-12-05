@@ -17,7 +17,7 @@ output * bg /usr/share/backgrounds/default.png fill
 floating_modifier $mod normal
 
 # Core Hyprland / Omarchy keybindings
-bindsym $mod+Return exec foot
+bindsym $mod+Return exec ghostty
 bindsym $mod+space exec bemenu-run -i -p 'APPS' --fn 'DejaVu Sans Mono 10' --tb '#0D0D0D' --tf '#F5F5F5' --fb '#0D0D0D' --ff '#F5F5F5' --nb '#0D0D0D' --nf '#A0A0A0' --hb '#1E1E1E' --hf '#FFFFFF' --sb '#1E1E1E' --sf '#FFFFFF' --bdr '#333333' --border 1
 bindsym $mod+q kill
 bindsym Mod1+F4 kill
