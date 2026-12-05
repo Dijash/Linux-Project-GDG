@@ -1,0 +1,39 @@
+#!/bin/sh
+export PATH=/usr/bin:/usr/sbin:/bin:/sbin
+
+mount -o remount,rw /
+mountpoint -q /proc || mount -t proc proc /proc
+mountpoint -q /sys  || mount -t sysfs sysfs /sys
+mountpoint -q /dev  || mount -t devtmpfs devtmpfs /dev
+
+mkdir -p /dev/pts /run /tmp /var/log /var/run /var/lib/dhcpcd /etc/dropbear
+mountpoint -q /dev/pts || mount -t devpts devpts /dev/pts
+mountpoint -q /run     || mount -t tmpfs tmpfs /run
+mountpoint -q /tmp     || mount -t tmpfs tmpfs /tmp
+chmod 1777 /tmp
+
+if [ -f /etc/hostname ]; then
+    cat /etc/hostname > /proc/sys/kernel/hostname
+fi
+
+# Loopback networking
+ip link set lo up
+ip addr add 127.0.0.1/8 dev lo 2>/dev/null || true
+
+# Start DHCP client on available ethernet interfaces
+for iface in /sys/class/net/*; do
+    name="${iface##*/}"
+    if [ "$name" != "lo" ]; then
+        ip link set "$name" up 2>/dev/null || true
+    fi
+done
+if command -v dhcpcd >/dev/null 2>&1; then
+    dhcpcd -b -q 2>/dev/null || true
+fi
+
+# Generate Dropbear SSH host keys on first boot and start daemon
+if command -v dropbear >/dev/null 2>&1; then
+    [ -f /etc/dropbear/dropbear_ed25519_host_key ] || dropbearkey -t ed25519 -f /etc/dropbear/dropbear_ed25519_host_key >/dev/null 2>&1
+    [ -f /etc/dropbear/dropbear_rsa_host_key ] || dropbearkey -t rsa -f /etc/dropbear/dropbear_rsa_host_key >/dev/null 2>&1
+    dropbear -R -E 2>/dev/null || true
+fi
