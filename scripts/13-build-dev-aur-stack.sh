@@ -232,7 +232,7 @@ sync_to_disk() {
     LOOP_DEV="$(sudo losetup --find --show --partscan "$DISK_IMG")"
     sudo partprobe "$LOOP_DEV" 2>/dev/null || true
     sleep 0.5
-    mkdir -p "$MNT_ROOT"
+    sudo mkdir -p "$MNT_ROOT"
     sudo mount "${LOOP_DEV}p3" "$MNT_ROOT"
     sudo rsync -a --delete \
         --exclude='/boot' --exclude='/mnt' --exclude='/dev' --exclude='/proc' --exclude='/sys' \
