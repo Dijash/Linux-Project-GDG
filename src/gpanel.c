@@ -16,6 +16,7 @@
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 
 #define BAR_HEIGHT 28
+#define NUM_WS 5
 
 struct state {
     struct wl_display *display;
@@ -33,6 +34,7 @@ struct state {
     bool configured;
     double ptr_x;
     double ptr_y;
+    int active_ws;
 
     unsigned long long prev_total;
     unsigned long long prev_idle;
@@ -103,6 +105,26 @@ static void read_metrics(struct state *st, int *mem_pct, bool *net_up) {
         }
         fclose(fp);
     }
+
+    /* Query Sway focused workspace if swaymsg is available */
+    fp = popen("swaymsg -t get_workspaces -r 2>/dev/null", "r");
+    if (fp) {
+        char json[4096];
+        size_t len = fread(json, 1, sizeof(json) - 1, fp);
+        json[len] = '\0';
+        pclose(fp);
+        char *fpos = strstr(json, "\"focused\": true");
+        if (fpos) {
+            /* Walk backwards to nearest "num": N */
+            for (char *p = fpos; p > json; p--) {
+                int num = 0;
+                if (strncmp(p, "\"num\":", 6) == 0 && sscanf(p + 6, "%d", &num) == 1) {
+                    if (num >= 1 && num <= NUM_WS) st->active_ws = num;
+                    break;
+                }
+            }
+        }
+    }
 }
 
 static void draw_text(cairo_t *cr, PangoLayout *layout, const char *txt,
@@ -151,17 +173,37 @@ static void render_frame(struct state *st) {
     pango_layout_set_font_description(layout, desc);
     pango_font_description_free(desc);
 
-    /* Left: APPS pill + distro title */
+    /* Left: APPS pill */
     cairo_set_source_rgb(cr, 0.086, 0.086, 0.086);
     cairo_rectangle(cr, 8, 4, 52, h - 9);
     cairo_fill(cr);
-    cairo_set_source_rgb(cr, 0.20, 0.20, 0.20);
+    cairo_set_source_rgb(cr, 0.25, 0.25, 0.25);
     cairo_set_line_width(cr, 1.0);
     cairo_rectangle(cr, 8.5, 4.5, 51, h - 10);
     cairo_stroke(cr);
-
     draw_text(cr, layout, "APPS", 18, 6, 0.96, 0.96, 0.96);
-    draw_text(cr, layout, "CUSTOM LINUX", 74, 6, 0.60, 0.60, 0.60);
+
+    /* Workspace pills 1..5 at x = 70..190 (22px each + 4px gap) */
+    for (int i = 1; i <= NUM_WS; i++) {
+        double wx = 70.0 + (i - 1) * 26.0;
+        bool active = (i == st->active_ws);
+        if (active) {
+            cairo_set_source_rgb(cr, 0.96, 0.96, 0.96);
+            cairo_rectangle(cr, wx, 4, 22, h - 9);
+            cairo_fill(cr);
+        } else {
+            cairo_set_source_rgb(cr, 0.10, 0.10, 0.10);
+            cairo_rectangle(cr, wx, 4, 22, h - 9);
+            cairo_fill(cr);
+            cairo_set_source_rgb(cr, 0.22, 0.22, 0.22);
+            cairo_rectangle(cr, wx + 0.5, 4.5, 21, h - 10);
+            cairo_stroke(cr);
+        }
+        char ws_label[4];
+        snprintf(ws_label, sizeof(ws_label), "%d", i);
+        draw_text(cr, layout, ws_label, wx + 7, 6,
+                  active ? 0.05 : 0.70, active ? 0.05 : 0.70, active ? 0.05 : 0.70);
+    }
 
     /* Center: HH:MM · YYYY-MM-DD */
     time_t now = time(NULL);
@@ -221,10 +263,20 @@ static void ptr_button(void *d, struct wl_pointer *p, uint32_t s, uint32_t t, ui
     (void)p; (void)s; (void)t;
     struct state *st = d;
     if (state != WL_POINTER_BUTTON_STATE_PRESSED || btn != 0x110) return;
-    if (st->ptr_x >= 8 && st->ptr_x <= 64) {
+
+    if (st->ptr_x >= 8 && st->ptr_x <= 62) {
         spawn_cmd("bemenu-run -i -p 'APPS' --fn 'DejaVu Sans Mono 10' --tb '#0D0D0D' --tf '#F5F5F5' --fb '#0D0D0D' --ff '#F5F5F5' --nb '#0D0D0D' --nf '#A0A0A0' --hb '#1E1E1E' --hf '#FFFFFF' --sb '#1E1E1E' --sf '#FFFFFF' --bdr '#333333' --border 1");
-    } else if (st->ptr_x >= (double)st->width - 44.0) {
-        spawn_cmd("printf 'Reboot\\nPower Off\\n' | bemenu -i -p 'POWER' --fn 'DejaVu Sans Mono 10' --tb '#0D0D0D' --tf '#F5F5F5' --fb '#0D0D0D' --ff '#F5F5F5' --nb '#0D0D0D' --nf '#A0A0A0' --hb '#1E1E1E' --hf '#FFFFFF' --bdr '#333333' --border 1 | { read -r c; [ \"$c\" = 'Power Off' ] && poweroff; [ \"$c\" = 'Reboot' ] && reboot; }");
+    } else if (st->ptr_x >= 70 && st->ptr_x <= 198) {
+        int ws = 1 + (int)((st->ptr_x - 70.0) / 26.0);
+        if (ws >= 1 && ws <= NUM_WS) {
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "swaymsg workspace number %d >/dev/null 2>&1", ws);
+            spawn_cmd(cmd);
+            st->active_ws = ws;
+            render_frame(st);
+        }
+    } else if (st->ptr_x >= (double)st->width - 46.0) {
+        spawn_cmd("printf 'Shutdown\\nReboot\\nLogout\\n' | bemenu -i -p 'POWER' --fn 'DejaVu Sans Mono 10' --tb '#0D0D0D' --tf '#F5F5F5' --fb '#0D0D0D' --ff '#F5F5F5' --nb '#0D0D0D' --nf '#A0A0A0' --hb '#1E1E1E' --hf '#FFFFFF' --bdr '#333333' --border 1 | { read -r c; [ \"$c\" = 'Shutdown' ] && sudo /usr/sbin/poweroff; [ \"$c\" = 'Reboot' ] && sudo /usr/sbin/reboot; [ \"$c\" = 'Logout' ] && swaymsg exit; }");
     }
 }
 static void ptr_axis(void *d, struct wl_pointer *p, uint32_t t, uint32_t a, wl_fixed_t v) { (void)d; (void)p; (void)t; (void)a; (void)v; }
@@ -278,7 +330,7 @@ static void reg_remove(void *d, struct wl_registry *reg, uint32_t id) { (void)d;
 static const struct wl_registry_listener reg_listener = { .global = reg_global, .global_remove = reg_remove };
 
 int main(void) {
-    struct state st = { .height = BAR_HEIGHT };
+    struct state st = { .height = BAR_HEIGHT, .active_ws = 1 };
     st.display = wl_display_connect(NULL);
     if (!st.display) return 1;
 

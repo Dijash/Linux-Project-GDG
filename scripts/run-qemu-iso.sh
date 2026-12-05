@@ -40,9 +40,12 @@ fi
 
 exec qemu-system-x86_64 \
     "${KVM_ARGS[@]}" \
-    -m 1024M \
+    -m 4G \
+    -smp 4 \
     -drive if=pflash,format=raw,readonly=on,file="$OVMF_FD" \
     -cdrom "$ISO_IMG" \
     -boot d \
+    -device virtio-keyboard-pci \
+    -device virtio-tablet-pci \
     -nic user,model=virtio-net-pci,hostfwd=tcp::"${SSH_PORT}"-:22 \
     -nographic

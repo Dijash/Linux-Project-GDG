@@ -1,13 +1,24 @@
 #!/bin/sh
+OS_NAME="Custom x86_64 Linux 0.1.0"
+if [ -f /etc/os-release ]; then
+    . /etc/os-release
+    OS_NAME="${PRETTY_NAME:-$OS_NAME}"
+fi
 KERNEL_INFO="$(uname -srm)"
 IP_ADDR="$(ip -4 -o addr show eth0 2>/dev/null | awk '{print $4}' | head -n 1)"
 [ -n "$IP_ADDR" ] || IP_ADDR="offline"
 
 printf "\n"
-printf "  CUSTOM x86_64 LINUX  |  %s\n" "$KERNEL_INFO"
-printf "  -------------------------------------------------------------\n"
-printf "  Network (eth0) : %s\n" "$IP_ADDR"
-printf "  Shortcuts      : Super+Enter (Term) | Super+Space (Apps)\n"
-printf "                   Super+F (Max)      | Alt+F4 (Close)\n"
-printf "  Packages       : gpkg update && gpkg install ncurses htop\n"
+printf "  +------------------------------------------------------------+\n"
+printf "  |  %-56s  |\n" "$OS_NAME"
+printf "  +------------------------------------------------------------+\n"
+printf "  |  Kernel    : %-44s  |\n" "$KERNEL_INFO"
+printf "  |  Network   : %-44s  |\n" "eth0 ($IP_ADDR)"
+printf "  |  Packages  : %-44s  |\n" "sudo gpkg update && sudo gpkg install htop"
+printf "  +------------------------------------------------------------+\n"
+printf "  |  Super+Enter   Terminal    |  Super+Space   App Launcher   |\n"
+printf "  |  Super+Q       Close Win   |  Super+F       Fullscreen     |\n"
+printf "  |  Super+V       Float Win   |  Super+1..5    Workspaces     |\n"
+printf "  |  Super+HJKL    Move Focus  |  Super+Shift+R Reload Config  |\n"
+printf "  +------------------------------------------------------------+\n"
 printf "\n"
