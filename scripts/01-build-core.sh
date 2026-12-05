@@ -163,7 +163,19 @@ switch_to_root() {
 if [ "$BOOT_MODE" = "live" ]; then
     mkdir -p /mnt/cdrom /mnt/squash /mnt/overlay /mnt/root
     FOUND_ISO=0
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
+    i=0
+    while [ "$i" -lt 20 ]; do
+        i=$((i + 1))
+        iso_dev="$(findfs LABEL=MALIK_ISO 2>/dev/null || true)"
+        if [ -n "$iso_dev" ] && [ -b "$iso_dev" ]; then
+            if mount -o ro "$iso_dev" /mnt/cdrom 2>/dev/null; then
+                if [ -f /mnt/cdrom/live/filesystem.squashfs ]; then
+                    FOUND_ISO=1
+                    break
+                fi
+                umount /mnt/cdrom 2>/dev/null || true
+            fi
+        fi
         for dev in /dev/sr* /dev/sd* /dev/vd* /dev/nvme*n*; do
             [ -b "$dev" ] || continue
             if mount -o ro "$dev" /mnt/cdrom 2>/dev/null; then

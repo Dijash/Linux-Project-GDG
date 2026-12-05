@@ -132,21 +132,36 @@ static void read_metrics(struct state *st) {
         }
     }
 
-    /* Query Sway focused workspace if swaymsg is available */
-    fp = popen("swaymsg -t get_workspaces -r 2>/dev/null", "r");
-    if (fp) {
-        char json[4096];
-        size_t len = fread(json, 1, sizeof(json) - 1, fp);
-        json[len] = '\0';
-        pclose(fp);
-        char *fpos = strstr(json, "\"focused\": true");
-        if (fpos) {
-            /* Walk backwards to nearest "num": N */
-            for (char *p = fpos; p > json; p--) {
-                int num = 0;
-                if (strncmp(p, "\"num\":", 6) == 0 && sscanf(p + 6, "%d", &num) == 1) {
-                    if (num >= 1 && num <= NUM_WS) st->active_ws = num;
-                    break;
+    /* Query Hyprland or Sway active workspace */
+    if (getenv("HYPRLAND_INSTANCE_SIGNATURE")) {
+        fp = popen("hyprctl activeworkspace -j 2>/dev/null", "r");
+        if (fp) {
+            char json[2048];
+            size_t len = fread(json, 1, sizeof(json) - 1, fp);
+            json[len] = '\0';
+            pclose(fp);
+            char *idpos = strstr(json, "\"id\":");
+            int num = 0;
+            if (idpos && sscanf(idpos + 5, "%d", &num) == 1 && num >= 1 && num <= NUM_WS) {
+                st->active_ws = num;
+            }
+        }
+    } else {
+        fp = popen("swaymsg -t get_workspaces -r 2>/dev/null", "r");
+        if (fp) {
+            char json[4096];
+            size_t len = fread(json, 1, sizeof(json) - 1, fp);
+            json[len] = '\0';
+            pclose(fp);
+            char *fpos = strstr(json, "\"focused\": true");
+            if (fpos) {
+                /* Walk backwards to nearest "num": N */
+                for (char *p = fpos; p > json; p--) {
+                    int num = 0;
+                    if (strncmp(p, "\"num\":", 6) == 0 && sscanf(p + 6, "%d", &num) == 1) {
+                        if (num >= 1 && num <= NUM_WS) st->active_ws = num;
+                        break;
+                    }
                 }
             }
         }
@@ -311,7 +326,7 @@ static void ptr_button(void *d, struct wl_pointer *p, uint32_t s, uint32_t t, ui
     if (st->ptr_x >= 8 && st->ptr_x <= 60) {
         spawn_cmd("bemenu-run -i -p 'APPS' --fn 'DejaVu Sans Mono 10' --tb '#0D0D0D' --tf '#F5F5F5' --fb '#0D0D0D' --ff '#F5F5F5' --nb '#0D0D0D' --nf '#A0A0A0' --hb '#1E1E1E' --hf '#FFFFFF' --sb '#1E1E1E' --sf '#FFFFFF' --bdr '#333333' --border 1");
     } else if (st->ptr_x >= 66 && st->ptr_x <= 126) {
-        spawn_cmd("foot -e nnn");
+        spawn_cmd("pcmanfm");
     } else if (st->ptr_x >= 132 && st->ptr_x <= 198) {
         spawn_cmd("foot -e nvim");
     } else if (st->ptr_x >= 204 && st->ptr_x <= 284) {
@@ -319,8 +334,12 @@ static void ptr_button(void *d, struct wl_pointer *p, uint32_t s, uint32_t t, ui
     } else if (st->ptr_x >= 294 && st->ptr_x <= 422) {
         int ws = 1 + (int)((st->ptr_x - 294.0) / 26.0);
         if (ws >= 1 && ws <= NUM_WS) {
-            char cmd[64];
-            snprintf(cmd, sizeof(cmd), "swaymsg workspace number %d >/dev/null 2>&1", ws);
+            char cmd[96];
+            if (getenv("HYPRLAND_INSTANCE_SIGNATURE")) {
+                snprintf(cmd, sizeof(cmd), "hyprctl dispatch workspace %d >/dev/null 2>&1", ws);
+            } else {
+                snprintf(cmd, sizeof(cmd), "swaymsg workspace number %d >/dev/null 2>&1", ws);
+            }
             spawn_cmd(cmd);
             st->active_ws = ws;
             render_frame(st);

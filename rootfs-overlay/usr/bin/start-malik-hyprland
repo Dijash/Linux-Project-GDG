@@ -1,0 +1,38 @@
+#!/bin/sh
+export XDG_RUNTIME_DIR="/tmp/runtime-$(id -u)"
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 0700 "$XDG_RUNTIME_DIR"
+
+export XDG_CURRENT_DESKTOP=Hyprland
+export XDG_SESSION_TYPE=wayland
+export WLR_NO_HARDWARE_CURSORS=1
+export WLR_RENDERER_ALLOW_SOFTWARE=1
+
+# Auto-detect VM or missing hardware 3D render node -> enable Mesa llvmpipe
+DMI_VENDOR=""
+[ -r /sys/class/dmi/id/sys_vendor ] && DMI_VENDOR="$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null || true)"
+if [ ! -e /dev/dri/renderD128 ] || echo "$DMI_VENDOR" | grep -qiE 'QEMU|VirtualBox|VMware|innotek|Bochs'; then
+    export LIBGL_ALWAYS_SOFTWARE=1
+fi
+
+if command -v Hyprland >/dev/null 2>&1; then
+    [ -f "$HOME/.config/hypr/hyprland.conf" ] || {
+        mkdir -p "$HOME/.config/hypr"
+        cp /etc/hypr/hyprland.conf "$HOME/.config/hypr/hyprland.conf" 2>/dev/null || true
+    }
+    if [ -S /run/seatd.sock ]; then
+        Hyprland > /tmp/hyprland.log 2>&1
+    else
+        seatd-launch Hyprland > /tmp/hyprland.log 2>&1
+    fi
+fi
+
+# Fallback to Sway if Hyprland fails to initialize
+if command -v sway >/dev/null 2>&1; then
+    export WLR_RENDERER=pixman
+    if [ -S /run/seatd.sock ]; then
+        exec sway > /tmp/sway.log 2>&1
+    else
+        exec seatd-launch sway > /tmp/sway.log 2>&1
+    fi
+fi

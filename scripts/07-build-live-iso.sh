@@ -41,7 +41,7 @@ set default=0
 set timeout=1
 
 menuentry "Boot MALIK Live" {
-    linux /boot/vmlinuz boot=live quiet splash console=ttyS0
+    linux /boot/vmlinuz boot=live quiet splash video=1920x1080 console=ttyS0
     initrd /boot/initramfs.cpio.gz
 }
 
@@ -52,7 +52,7 @@ menuentry "Boot MALIK Live (Safe Graphics / Serial)" {
 EOF
 
 echo "[ISO] Generating hybrid UEFI + BIOS ISO at $ISO_OUT..."
-grub-mkrescue -o "$ISO_OUT" "$ISO_DIR"
+grub-mkrescue -o "$ISO_OUT" "$ISO_DIR" -- -volid MALIK_ISO
 
 echo "[ISO] Generating SHA256 checksum..."
 (

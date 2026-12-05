@@ -44,12 +44,11 @@ for t in "${TARGETS[@]}"; do
     done < <(ldd "$t" 2>/dev/null | awk '/=> \//{print $3}')
 done
 
-# Copy Mesa EGL & DRI software drivers
-cp -L /usr/lib/libEGL_mesa.so.0 "$GHOSTTY_DIR/lib/libEGL_mesa.so.0"
-cp -L /usr/lib/libGLESv2.so.2 "$GHOSTTY_DIR/lib/libGLESv2.so.2"
-cp -L /usr/lib/dri/libdril_dri.so "$GHOSTTY_DIR/lib/dri/libdril_dri.so"
-ln -sf libdril_dri.so "$GHOSTTY_DIR/lib/dri/swrast_dri.so"
-ln -sf libdril_dri.so "$GHOSTTY_DIR/lib/dri/kms_swrast_dri.so"
+# Copy Mesa EGL & DRI software/KMS drivers (including bochs/virtio/vmwgfx/vbox/simpledrm symlinks)
+cp -L /usr/lib/libEGL_mesa.so.0 "$GHOSTTY_LIB/libEGL_mesa.so.0"
+cp -L /usr/lib/libGLESv2.so.2 "$GHOSTTY_LIB/libGLESv2.so.2"
+cp -L /usr/lib/dri/libdril_dri.so "$GHOSTTY_LIB/dri/libdril_dri.so"
+cp -a /usr/lib/dri/*.so "$GHOSTTY_LIB/dri/" 2>/dev/null || true
 cp /usr/share/glvnd/egl_vendor.d/50_mesa.json "$GHOSTTY_DIR/share/glvnd/egl_vendor.d/50_mesa.json"
 
 # Copy Ghostty resources & GTK4 compiled GSettings schema

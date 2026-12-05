@@ -22,13 +22,19 @@ if [ -z "${WAYLAND_DISPLAY:-}" ]; then
     export WAYLAND_DISPLAY
 fi
 
-run_sway() {
-    if [ -n "${SWAYSOCK:-}" ]; then
+run_wm() {
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+        su -s /bin/sh user -c "HYPRLAND_INSTANCE_SIGNATURE='$HYPRLAND_INSTANCE_SIGNATURE' WAYLAND_DISPLAY='$WAYLAND_DISPLAY' XDG_RUNTIME_DIR='$XDG_RUNTIME_DIR' hyprctl dispatch $1" >/dev/null 2>&1 || true
+    elif [ -n "${SWAYSOCK:-}" ]; then
         su -s /bin/sh user -c "SWAYSOCK='$SWAYSOCK' WAYLAND_DISPLAY='$WAYLAND_DISPLAY' XDG_RUNTIME_DIR='$XDG_RUNTIME_DIR' swaymsg $1" >/dev/null 2>&1 || true
     fi
 }
 
-run_sway "fullscreen enable"
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    run_wm "fullscreen 0"
+else
+    run_wm "fullscreen enable"
+fi
 
 draw_progress() {
     local pct="$1"
@@ -58,7 +64,11 @@ if [ -f "/usr/share/zoneinfo/$SETUP_TZ" ]; then
     sudo ln -sf "/usr/share/zoneinfo/$SETUP_TZ" /etc/localtime
 fi
 printf "%s\n" "$SETUP_TZ" | sudo tee /etc/timezone >/dev/null
-run_sway "\"input * xkb_layout $SETUP_KEYMAP\""
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    run_wm "keyword input:kb_layout $SETUP_KEYMAP"
+else
+    run_wm "\"input * xkb_layout $SETUP_KEYMAP\""
+fi
 sleep 0.3
 
 draw_progress 60 "Creating user account ($SETUP_USER) & home directory..."
@@ -95,6 +105,6 @@ sleep 0.3
 
 draw_progress 100 "Launching MALIK Linux desktop for $SETUP_USER..."
 sleep 0.4
-run_sway "exec 'gpanel >/tmp/gpanel.log 2>&1'"
-run_sway "exec 'foot -T \"MALIK\" --window-size-pixels=760x440 sudo -u \"$SETUP_USER\" env HOME=\"/home/$SETUP_USER\" USER=\"$SETUP_USER\" LOGNAME=\"$SETUP_USER\" TERM=foot sh -c \"cd /home/$SETUP_USER && /usr/bin/welcome-banner; exec bash -l\"'"
+run_wm "exec 'gpanel >/tmp/gpanel.log 2>&1'"
+run_wm "exec 'foot -T \"MALIK\" --window-size-pixels=760x440 sudo -u \"$SETUP_USER\" env HOME=\"/home/$SETUP_USER\" USER=\"$SETUP_USER\" LOGNAME=\"$SETUP_USER\" TERM=foot sh -c \"cd /home/$SETUP_USER && /usr/bin/welcome-banner; exec bash -l\"'"
 exit 0
