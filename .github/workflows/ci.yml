@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main, "feat/**"]
+    tags: ["v*"]
   pull_request:
     branches: [main]
 
@@ -13,9 +14,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check Bash script syntax
+      - name: Check Bash and POSIX script syntax
         run: |
           bash -n scripts/*.sh
+          sh -n rootfs-overlay/usr/bin/gpkg rootfs-overlay/usr/bin/system-update rootfs-overlay/usr/sbin/install-distro
           for r in packages/*/recipe.sh; do
             bash -n "$r"
           done
@@ -30,6 +32,43 @@ jobs:
             test -f config/kernel/x86_64.config
             test -f config/packages/desktop.list
             test -x rootfs-overlay/usr/bin/gpkg
+            test -x rootfs-overlay/usr/sbin/install-distro
             grep -q "CONFIG_SQUASHFS=y" config/kernel/x86_64.config
             grep -q "CONFIG_OVERLAY_FS=y" config/kernel/x86_64.config
           '
+
+  release:
+    needs: lint-and-container
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build reproducible builder container
+        run: docker build -t custom-distro-builder -f docker/Dockerfile .
+
+      - name: Build distro, gpkg repo, and Live ISO
+        run: |
+          docker run --rm -v "$PWD":/workspace custom-distro-builder bash -c '
+            ./scripts/01-build-core.sh
+            ./scripts/03-build-toolchain.sh
+            ./scripts/04-build-userspace.sh --no-sync || true
+            ./scripts/05-build-init-net.sh --no-sync
+            ./scripts/06-build-pkgmgr.sh --no-sync
+            ./scripts/08-build-gui.sh --no-sync
+            ./scripts/10-upgrade-ux-hyprland.sh --no-sync
+            ./scripts/pkg-build.sh
+            ./scripts/07-build-live-iso.sh
+          '
+
+      - name: Publish GitHub Release with ISO and gpkg repository
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            images/custom-linux-x86_64.iso
+            images/custom-linux-x86_64.iso.sha256
+            images/repo/*.tar.zst
+            images/repo/INDEX.json

@@ -68,6 +68,9 @@ source env.fish
 # Boot Live ISO directly from CD-ROM (UEFI, no hard disk)
 ./scripts/run-qemu-iso.sh
 
+# Boot graphical Sway/Wayland desktop (4 cores, 4G RAM)
+./scripts/run-qemu-gui.sh --iso
+
 # Serve local gpkg repository on :8000
 ./scripts/serve-repo.sh
 
@@ -76,7 +79,24 @@ source env.fish
 ./scripts/test-phase6-iso.sh
 ```
 
-Default VM credentials: `root` / `root` and `user` / `user`.
+## Installing to Disk & Updating In-Place
+
+Inside the booted Live ISO:
+```sh
+# Install permanently to a target disk (GPT + EFI + ext4 + GRUB2)
+sudo install-distro
+```
+
+On an installed system (or Live ISO), update in-place from GitHub Releases (with automatic fallback to `http://10.0.2.2:8000` in QEMU):
+```sh
+sudo gpkg update && sudo gpkg upgrade
+# Or use the convenience wrapper:
+sudo system-update
+```
+
+Tagging a release (`git tag v0.1.0 && git push origin v0.1.0`) triggers `.github/workflows/ci.yml` to build and attach `custom-linux-x86_64.iso`, `.sha256`, `*.tar.zst`, and `INDEX.json` to GitHub Releases.
+
+Default VM credentials: `root` / `root` and `user` / `user` (`user` has `sudo` access via `wheel`).
 
 ## Contributing
 
