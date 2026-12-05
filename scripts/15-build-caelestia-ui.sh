@@ -283,7 +283,14 @@ exec /usr/bin/python3 -m caelestia "$@"
 EOF
     chmod 0755 "$NATIVE_ROOTFS/usr/bin/caelestia"
 
-    for bin in pipewire wireplumber jq grim slurp wl-copy wl-paste brightnessctl cliphist playerctl dbus-update-activation-environment; do
+    for bin in pipewire wireplumber; do
+        if [[ -x "$CAELESTIA_OPT/bin/$bin" ]]; then
+            make_wrapper "$bin" "/opt/caelestia/bin/$bin" \
+                'export SPA_PLUGIN_DIR="/opt/caelestia/lib/spa-0.2"' \
+                'export PIPEWIRE_MODULE_DIR="/opt/caelestia/lib/pipewire-0.3"'
+        fi
+    done
+    for bin in jq grim slurp wl-copy wl-paste brightnessctl cliphist playerctl dbus-update-activation-environment; do
         if [[ -x "$CAELESTIA_OPT/bin/$bin" ]]; then
             make_wrapper "$bin" "/opt/caelestia/bin/$bin"
         fi
@@ -312,6 +319,23 @@ install_fonts_and_seed_state() {
 {
   "bar": {
     "persistent": true
+  },
+  "general": {
+    "apps": {
+      "terminal": ["ghostty"],
+      "explorer": ["pcmanfm"]
+    },
+    "idle": {
+      "timeouts": []
+    }
+  },
+  "session": {
+    "commands": {
+      "logout": ["hyprctl", "dispatch", "exit"],
+      "shutdown": ["sudo", "poweroff"],
+      "reboot": ["sudo", "reboot"],
+      "hibernate": ["sudo", "sh", "-c", "echo mem > /sys/power/state || true"]
+    }
   }
 }
 EOF

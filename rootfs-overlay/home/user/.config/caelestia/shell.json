@@ -1,5 +1,22 @@
 {
   "bar": {
     "persistent": true
+  },
+  "general": {
+    "apps": {
+      "terminal": ["ghostty"],
+      "explorer": ["pcmanfm"]
+    },
+    "idle": {
+      "timeouts": []
+    }
+  },
+  "session": {
+    "commands": {
+      "logout": ["hyprctl", "dispatch", "exit"],
+      "shutdown": ["sudo", "poweroff"],
+      "reboot": ["sudo", "reboot"],
+      "hibernate": ["sudo", "sh", "-c", "echo mem > /sys/power/state || true"]
+    }
   }
 }

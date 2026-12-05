@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=PCManFM File Manager
+Comment=Browse the file system and manage files
+Exec=pcmanfm
+Icon=system-file-manager
+Terminal=false
+Type=Application
+Categories=System;FileManager;

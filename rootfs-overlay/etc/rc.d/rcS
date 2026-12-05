@@ -42,16 +42,31 @@ ip link set lo up
 ip addr add 127.0.0.1/8 dev lo 2>/dev/null || true
 echo "0 2147483647" > /proc/sys/net/ipv4/ping_group_range 2>/dev/null || true
 
-# Bring up Ethernet interfaces and start dhcpcd without privsep/seccomp
+# Bring up interfaces and start NetworkManager + BlueZ + UPower + power-profiles-daemon
 for iface in /sys/class/net/*; do
     name="${iface##*/}"
     if [ "$name" != "lo" ]; then
         ip link set "$name" up 2>/dev/null || true
     fi
 done
-mkdir -p /var/lib/dhcpcd /run/dhcpcd
-if command -v dhcpcd >/dev/null 2>&1; then
+if command -v bluetoothd >/dev/null 2>&1; then
+    bluetoothd >/var/log/bluetoothd.log 2>&1 &
+fi
+if command -v wpa_supplicant >/dev/null 2>&1; then
+    mkdir -p /run/wpa_supplicant
+    wpa_supplicant -u -s -O /run/wpa_supplicant >/var/log/wpa_supplicant.log 2>&1 &
+fi
+if command -v NetworkManager >/dev/null 2>&1; then
+    NetworkManager >/var/log/NetworkManager.log 2>&1 &
+elif command -v dhcpcd >/dev/null 2>&1; then
+    mkdir -p /var/lib/dhcpcd /run/dhcpcd
     dhcpcd -4 -b -q eth0 >/dev/null 2>&1 &
+fi
+if command -v upowerd >/dev/null 2>&1; then
+    upowerd >/var/log/upowerd.log 2>&1 &
+fi
+if command -v power-profiles-daemon >/dev/null 2>&1; then
+    power-profiles-daemon >/var/log/power-profiles-daemon.log 2>&1 &
 fi
 command -v malik-splash >/dev/null 2>&1 && malik-splash 85 || true
 

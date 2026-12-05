@@ -85,7 +85,33 @@ build_kernel() {
         --enable VIRTIO_INPUT \
         --enable SQUASHFS \
         --enable SQUASHFS_ZSTD \
-        --enable SQUASHFS_XZ
+        --enable SQUASHFS_XZ \
+        --enable RFKILL \
+        --enable CFG80211 \
+        --enable MAC80211 \
+        --enable WLAN \
+        --module IWLWIFI \
+        --module IWLMVM \
+        --module IWLDVM \
+        --module RTW88 \
+        --module RTW88_PCI \
+        --module RTW89 \
+        --module RTW89_PCI \
+        --module ATH9K \
+        --module ATH10K \
+        --module ATH11K \
+        --enable BT \
+        --enable BT_RFCOMM \
+        --enable BT_BNEP \
+        --enable BT_HIDP \
+        --module BT_HCIBTUSB \
+        --module BT_INTEL \
+        --module BT_RTL \
+        --enable ACPI_BATTERY \
+        --enable ACPI_AC \
+        --enable BACKLIGHT_CLASS_DEVICE \
+        --module SND_HDA_INTEL \
+        --module SND_SOC
 
     make ARCH=x86_64 olddefconfig
     cp .config "$KERNEL_CFG_OUT"

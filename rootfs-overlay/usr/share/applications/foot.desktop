@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Foot Terminal
+Comment=Fast, lightweight Wayland terminal emulator
+Exec=foot
+Icon=utilities-terminal
+Terminal=false
+Type=Application
+Categories=System;TerminalEmulator;
