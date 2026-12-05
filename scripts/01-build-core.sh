@@ -71,6 +71,18 @@ build_kernel() {
         --enable VIRTIO_PCI \
         --enable VIRTIO_BLK \
         --enable VIRTIO_NET \
+        --enable DRM \
+        --enable DRM_VIRTIO_GPU \
+        --enable DRM_BOCHS \
+        --enable SYSFB_SIMPLEFB \
+        --enable DRM_SIMPLEDRM \
+        --enable FB \
+        --enable DRM_FBDEV_EMULATION \
+        --enable FRAMEBUFFER_CONSOLE \
+        --enable INPUT_EVDEV \
+        --enable HID_GENERIC \
+        --enable USB_HID \
+        --enable VIRTIO_INPUT \
         --enable SQUASHFS \
         --enable SQUASHFS_ZSTD \
         --enable SQUASHFS_XZ

@@ -7,3 +7,8 @@ sleep 1
 killall5 -9 2>/dev/null || true
 sync
 umount -a -r 2>/dev/null || true
+
+case "${1:-}" in
+    0) exec /usr/sbin/poweroff -f ;;
+    6) exec /usr/sbin/reboot -f ;;
+esac

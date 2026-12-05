@@ -6,8 +6,10 @@ grep -q " /proc " /proc/mounts || mount -t proc proc /proc
 grep -q " /sys "  /proc/mounts || mount -t sysfs sysfs /sys
 grep -q " /dev "  /proc/mounts || mount -t devtmpfs devtmpfs /dev
 
-mkdir -p /dev/pts /run /run/dhcpcd /tmp /var/log /var/run /var/lib/dhcpcd /etc/dropbear
+mkdir -p /dev/pts /dev/shm /run /run/dhcpcd /tmp /var/log /var/run /var/lib/dhcpcd /etc/dropbear
 grep -q " /dev/pts " /proc/mounts || mount -t devpts devpts /dev/pts
+grep -q " /dev/shm " /proc/mounts || mount -t tmpfs tmpfs /dev/shm
+chmod 1777 /dev/shm
 grep -q " /run "     /proc/mounts || mount -t tmpfs tmpfs /run
 grep -q " /tmp "     /proc/mounts || mount -t tmpfs tmpfs /tmp
 chmod 1777 /tmp
@@ -15,6 +17,17 @@ mkdir -p /run/dhcpcd
 
 if [ -f /etc/hostname ]; then
     cat /etc/hostname > /proc/sys/kernel/hostname
+fi
+
+# Start eudev & seatd when installed (populates /dev/dri and /dev/input)
+if command -v udevd >/dev/null 2>&1; then
+    udevd --daemon 2>/dev/null || true
+    udevadm trigger --type=subsystems --action=add 2>/dev/null || true
+    udevadm trigger --type=devices --action=add 2>/dev/null || true
+    udevadm settle 2>/dev/null || true
+fi
+if command -v seatd >/dev/null 2>&1; then
+    seatd -g video >/var/log/seatd.log 2>&1 &
 fi
 
 # Loopback networking & allow unprivileged/ICMP ping sockets

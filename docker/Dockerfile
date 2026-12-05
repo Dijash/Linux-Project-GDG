@@ -14,6 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     parted gdisk dosfstools e2fsprogs mtools squashfs-tools \
     xorriso grub-common grub-pc-bin grub-efi-amd64-bin \
     qemu-system-x86 ovmf \
+    meson ninja-build cmake pkg-config python3-mako wayland-protocols libwayland-bin glslang-tools gperf \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /workspace

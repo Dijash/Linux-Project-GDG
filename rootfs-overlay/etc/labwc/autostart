@@ -1,0 +1,9 @@
+# Start desktop panel if installed
+if command -v sfwbar >/dev/null 2>&1; then
+    sfwbar >/tmp/sfwbar.log 2>&1 &
+fi
+
+# Open welcome terminal on startup
+if command -v foot >/dev/null 2>&1; then
+    foot >/tmp/foot.log 2>&1 &
+fi
