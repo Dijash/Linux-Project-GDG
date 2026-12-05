@@ -31,6 +31,18 @@ CURL_VER="8.11.1"
 CURL_URL="https://curl.se/download/curl-${CURL_VER}.tar.xz"
 CURL_SHA256="c7ca7db48b0909743eaef34250da02c19bc61d4f1dcedd6603f109409536ab56"
 
+OPENSSL_VER="3.4.1"
+OPENSSL_URL="https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL_VER}/openssl-${OPENSSL_VER}.tar.gz"
+OPENSSL_SHA256="002a2d6b30b58bf4bea46c43bdd96365aaf8daa6c428782aa4feee06da197df3"
+
+LIBARCHIVE_VER="3.7.7"
+LIBARCHIVE_URL="https://github.com/libarchive/libarchive/releases/download/v${LIBARCHIVE_VER}/libarchive-${LIBARCHIVE_VER}.tar.xz"
+LIBARCHIVE_SHA256="879acd83c3399c7caaee73fe5f7418e06087ab2aaf40af3e99b9e29beb29faee"
+
+PACMAN_VER="7.0.0"
+PACMAN_URL="https://gitlab.archlinux.org/pacman/pacman/-/releases/v${PACMAN_VER}/downloads/pacman-${PACMAN_VER}.tar.xz"
+PACMAN_SHA256="61cbd445d1381b4b184bc7c4e2791f07a79f0f2807b7c600399d0d08e8cd28cf"
+
 cleanup() {
     set +e
     if mountpoint -q "$MNT_ROOT" 2>/dev/null; then
@@ -64,7 +76,10 @@ download_sources() {
     mkdir -p "$SOURCES_DIR" "$BUILD_DIR"
     download_file "$ZSTD_URL" "$SOURCES_DIR/zstd-${ZSTD_VER}.tar.gz" "$ZSTD_SHA256"
     download_file "$TAR_URL"  "$SOURCES_DIR/tar-${TAR_VER}.tar.xz"   "$TAR_SHA256"
-    download_file "$CURL_URL" "$SOURCES_DIR/curl-${CURL_VER}.tar.xz" "$CURL_SHA256"
+    download_file "$CURL_URL"       "$SOURCES_DIR/curl-${CURL_VER}.tar.xz"             "$CURL_SHA256"
+    download_file "$OPENSSL_URL"    "$SOURCES_DIR/openssl-${OPENSSL_VER}.tar.gz"       "$OPENSSL_SHA256"
+    download_file "$LIBARCHIVE_URL" "$SOURCES_DIR/libarchive-${LIBARCHIVE_VER}.tar.xz" "$LIBARCHIVE_SHA256"
+    download_file "$PACMAN_URL"     "$SOURCES_DIR/pacman-${PACMAN_VER}.tar.xz"         "$PACMAN_SHA256"
 }
 
 build_zstd() {
@@ -100,32 +115,137 @@ build_tar() {
     rm -rf "$src"
 }
 
-build_curl() {
-    if [[ -x "$NATIVE_ROOTFS/usr/bin/curl" ]]; then
-        echo "[SKIP] curl already installed"
+build_openssl() {
+    if [[ -f "$SYSROOT_DIR/usr/lib/libssl.so.3" && -f "$NATIVE_ROOTFS/usr/lib/libssl.so.3" ]]; then
+        echo "[SKIP] openssl already installed"
         return 0
     fi
-    echo "[PKGMGR] Cross-compiling curl-${CURL_VER}..."
+    echo "[PKGMGR] Cross-compiling openssl-${OPENSSL_VER}..."
+    local src="$BUILD_DIR/openssl-${OPENSSL_VER}"
+    rm -rf "$src"
+    tar -xf "$SOURCES_DIR/openssl-${OPENSSL_VER}.tar.gz" -C "$BUILD_DIR"
+    pushd "$src" >/dev/null
+    CC="${DISTRO_TGT}-gcc" \
+    AR="${DISTRO_TGT}-ar" \
+    RANLIB="${DISTRO_TGT}-ranlib" \
+    CFLAGS="-O2 --sysroot=$SYSROOT_DIR" \
+    ./Configure linux-x86_64 \
+        --prefix=/usr \
+        --openssldir=/etc/ssl \
+        --libdir=lib \
+        shared \
+        no-tests
+    make -j"$JOBS"
+    make DESTDIR="$SYSROOT_DIR" install_sw
+    make DESTDIR="$NATIVE_ROOTFS" install_sw
+    popd >/dev/null
+    rm -rf "$src"
+}
+
+build_curl() {
+    if [[ -x "$NATIVE_ROOTFS/usr/bin/curl" ]] && [[ -f "$SYSROOT_DIR/usr/lib/pkgconfig/libcurl.pc" ]] && "${DISTRO_TGT}-readelf" -d "$NATIVE_ROOTFS/usr/bin/curl" 2>/dev/null | grep -q "libssl"; then
+        echo "[SKIP] curl with TLS already installed"
+        return 0
+    fi
+    echo "[PKGMGR] Cross-compiling curl-${CURL_VER} with OpenSSL..."
     local src="$BUILD_DIR/curl-${CURL_VER}"
     rm -rf "$src"
     tar -xf "$SOURCES_DIR/curl-${CURL_VER}.tar.xz" -C "$BUILD_DIR"
     pushd "$src" >/dev/null
+    CPPFLAGS="-I$SYSROOT_DIR/usr/include" \
+    LDFLAGS="-L$SYSROOT_DIR/usr/lib -Wl,-rpath-link,$SYSROOT_DIR/usr/lib" \
     ./configure \
         --prefix=/usr \
         --host="$DISTRO_TGT" \
-        --without-ssl \
+        --with-openssl="$SYSROOT_DIR/usr" \
+        --with-ca-bundle=/etc/ssl/certs/ca-certificates.crt \
         --without-libpsl \
         --disable-ldap \
         --with-zlib="$SYSROOT_DIR/usr"
     make -j"$JOBS"
+    make DESTDIR="$SYSROOT_DIR" install
     make DESTDIR="$NATIVE_ROOTFS" install
     popd >/dev/null
     rm -rf "$src"
 }
 
-stage_gpkg_and_ssh_key() {
-    chmod 0755 "$OVERLAY_DIR/usr/bin/gpkg" "$OVERLAY_DIR/usr/bin/system-update"
-    mkdir -p "$NATIVE_ROOTFS/var/lib/gpkg/db" "$NATIVE_ROOTFS/etc/gpkg" "$NATIVE_ROOTFS/root/.ssh"
+build_libarchive() {
+    if [[ -f "$SYSROOT_DIR/usr/lib/libarchive.so" && -f "$NATIVE_ROOTFS/usr/lib/libarchive.so" ]]; then
+        echo "[SKIP] libarchive already installed"
+        return 0
+    fi
+    echo "[PKGMGR] Cross-compiling libarchive-${LIBARCHIVE_VER}..."
+    local src="$BUILD_DIR/libarchive-${LIBARCHIVE_VER}"
+    rm -rf "$src"
+    tar -xf "$SOURCES_DIR/libarchive-${LIBARCHIVE_VER}.tar.xz" -C "$BUILD_DIR"
+    pushd "$src" >/dev/null
+    CPPFLAGS="-I$SYSROOT_DIR/usr/include" \
+    LDFLAGS="-L$SYSROOT_DIR/usr/lib -Wl,-rpath-link,$SYSROOT_DIR/usr/lib" \
+    ./configure \
+        --prefix=/usr \
+        --host="$DISTRO_TGT" \
+        --disable-static \
+        --without-xml2 \
+        --without-expat \
+        --without-nettle \
+        --without-bz2lib \
+        --without-lz4 \
+        --without-lzo2 \
+        --with-zlib \
+        --with-zstd \
+        --with-openssl
+    make -j"$JOBS"
+    make DESTDIR="$SYSROOT_DIR" install
+    make DESTDIR="$NATIVE_ROOTFS" install
+    popd >/dev/null
+    rm -rf "$src"
+}
+
+build_pacman() {
+    if [[ -x "$NATIVE_ROOTFS/usr/bin/pacman" ]]; then
+        echo "[SKIP] pacman already installed"
+        return 0
+    fi
+    echo "[PKGMGR] Cross-compiling pacman-${PACMAN_VER} (libalpm)..."
+    local src="$BUILD_DIR/pacman-${PACMAN_VER}"
+    rm -rf "$src"
+    tar -xf "$SOURCES_DIR/pacman-${PACMAN_VER}.tar.xz" -C "$BUILD_DIR"
+    pushd "$src" >/dev/null
+    meson setup build-cross \
+        --cross-file "$DISTRO_ROOT/config/meson-cross.txt" \
+        --prefix=/usr \
+        --sysconfdir=/etc \
+        --localstatedir=/var \
+        -Ddoc=disabled \
+        -Ddoxygen=disabled \
+        -Dscriptlet-shell=/bin/bash \
+        -Dldconfig=/sbin/ldconfig \
+        -Di18n=false \
+        -Dgpgme=disabled
+    ninja -C build-cross -j"$JOBS"
+    DESTDIR="$NATIVE_ROOTFS" ninja -C build-cross install
+    popd >/dev/null
+    rm -rf "$src"
+}
+
+stage_ncurses_runtime() {
+    echo "[PKGMGR] Staging ncurses runtime (clear, tput, terminfo)..."
+    mkdir -p "$NATIVE_ROOTFS/usr/bin" "$NATIVE_ROOTFS/usr/lib" "$NATIVE_ROOTFS/usr/share"
+    for tool in clear tput reset; do
+        if [[ -x "$SYSROOT_DIR/usr/bin/$tool" ]]; then
+            cp -a "$SYSROOT_DIR/usr/bin/$tool" "$NATIVE_ROOTFS/usr/bin/"
+        fi
+    done
+    cp -a "$SYSROOT_DIR/usr/lib/libncurses"*.so* "$NATIVE_ROOTFS/usr/lib/" 2>/dev/null || true
+    if [[ -d "$SYSROOT_DIR/usr/share/terminfo" ]]; then
+        cp -a "$SYSROOT_DIR/usr/share/terminfo" "$NATIVE_ROOTFS/usr/share/"
+    fi
+}
+
+stage_pkgmgr_and_ssh_key() {
+    rm -rf "$NATIVE_ROOTFS/usr/bin/gpkg" "$NATIVE_ROOTFS/etc/gpkg" "$NATIVE_ROOTFS/var/lib/gpkg"
+    chmod 0755 "$OVERLAY_DIR/usr/bin/system-update"
+    mkdir -p "$NATIVE_ROOTFS/var/lib/pacman/sync" "$NATIVE_ROOTFS/var/lib/pacman/local" "$NATIVE_ROOTFS/var/cache/pacman/pkg" "$NATIVE_ROOTFS/root/.ssh"
     chmod 0644 "$NATIVE_ROOTFS/etc/sudoers" 2>/dev/null || true
     cp -a "$OVERLAY_DIR"/. "$NATIVE_ROOTFS/"
     [[ -f "$NATIVE_ROOTFS/etc/sudoers" ]] && chmod 0440 "$NATIVE_ROOTFS/etc/sudoers"
@@ -136,31 +256,62 @@ stage_gpkg_and_ssh_key() {
     cp "${TEST_KEY}.pub" "$NATIVE_ROOTFS/root/.ssh/authorized_keys"
     chmod 0700 "$NATIVE_ROOTFS/root/.ssh"
     chmod 0600 "$NATIVE_ROOTFS/root/.ssh/authorized_keys"
-    echo "[OK] Staged gpkg, repos.conf, and test SSH key into $NATIVE_ROOTFS"
+    echo "[OK] Staged pacman.conf, database dirs, and test SSH key into $NATIVE_ROOTFS"
 }
 
 seed_base_pkg_db() {
     local repo_dir="$IMAGES_DIR/repo"
-    local db_dir="$NATIVE_ROOTFS/var/lib/gpkg/db"
-    mkdir -p "$db_dir"
-    for pkg in base-kernel base-desktop; do
-        local recipe="$DISTRO_ROOT/packages/$pkg/recipe.sh"
-        [[ -f "$recipe" ]] || continue
-        local ver desc deps archive
-        ver="$(bash -c "source \"$recipe\"; echo \"\$PKG_VER\"")"
-        desc="$(bash -c "source \"$recipe\"; echo \"\$PKG_DESC\"")"
-        deps="$(bash -c "source \"$recipe\"; echo \"\${PKG_DEPS:-}\"")"
-        archive="$repo_dir/${pkg}-${ver}.tar.zst"
-        [[ -f "$archive" ]] || continue
-        tar --zstd -tf "$archive" > "$db_dir/${pkg}.files"
-        cat <<EOF > "$db_dir/${pkg}.meta"
-NAME=${pkg}
-VERSION=${ver}
-DESCRIPTION=${desc}
-DEPENDS=${deps}
+    local local_db="$NATIVE_ROOTFS/var/lib/pacman/local"
+    mkdir -p "$local_db"
+    echo "9" > "$local_db/ALPM_DB_VERSION"
+    for pkg in base-kernel base-desktop ncurses fish btop neovim; do
+        local pkg_file
+        pkg_file="$(ls -1 "$repo_dir/${pkg}-"*.pkg.tar.zst 2>/dev/null | head -n 1 || true)"
+        [[ -f "$pkg_file" ]] || continue
+        if [[ "$pkg" == "fish" || "$pkg" == "btop" || "$pkg" == "neovim" ]]; then
+            tar --zstd -xf "$pkg_file" -C "$NATIVE_ROOTFS" --exclude='.PKGINFO'
+        fi
+        local ver desc size_bytes entry_dir
+        ver="$(tar --zstd -xO -f "$pkg_file" .PKGINFO | awk -F' = ' '/^pkgver = /{print $2; exit}')"
+        desc="$(tar --zstd -xO -f "$pkg_file" .PKGINFO | awk -F' = ' '/^pkgdesc = /{print $2; exit}')"
+        size_bytes="$(tar --zstd -xO -f "$pkg_file" .PKGINFO | awk -F' = ' '/^size = /{print $2; exit}')"
+        entry_dir="$local_db/${pkg}-${ver}"
+        mkdir -p "$entry_dir"
+        cat <<EOF > "$entry_dir/desc"
+%NAME%
+${pkg}
+
+%VERSION%
+${ver}
+
+%BASE%
+${pkg}
+
+%DESC%
+${desc}
+
+%ARCH%
+x86_64
+
+%BUILDDATE%
+$(date +%s)
+
+%INSTALLDATE%
+$(date +%s)
+
+%PACKAGER%
+MALIK Linux Builder <builder@malik.local>
+
+%SIZE%
+${size_bytes:-0}
+
 EOF
+        {
+            echo "%FILES%"
+            tar --zstd -tf "$pkg_file" | grep -v '^\.' | sed 's|^\./||' | grep -v '^$' || true
+        } > "$entry_dir/files"
     done
-    echo "[OK] Seeded baseline gpkg DB (base-kernel, base-desktop)"
+    echo "[OK] Seeded baseline pacman local DB (base-kernel, base-desktop)"
 }
 
 sync_to_disk() {
@@ -214,8 +365,12 @@ main() {
     download_sources
     build_zstd
     build_tar
+    build_openssl
     build_curl
-    stage_gpkg_and_ssh_key
+    build_libarchive
+    build_pacman
+    stage_ncurses_runtime
+    stage_pkgmgr_and_ssh_key
     "$DISTRO_ROOT/scripts/pkg-build.sh"
     seed_base_pkg_db
 

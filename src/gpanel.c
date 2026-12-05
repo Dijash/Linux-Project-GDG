@@ -281,7 +281,7 @@ static void ptr_button(void *d, struct wl_pointer *p, uint32_t s, uint32_t t, ui
     } else if (st->ptr_x >= 66 && st->ptr_x <= 126) {
         spawn_cmd("foot -e nnn");
     } else if (st->ptr_x >= 132 && st->ptr_x <= 198) {
-        spawn_cmd("foot -e nano");
+        spawn_cmd("foot -e nvim");
     } else if (st->ptr_x >= 204 && st->ptr_x <= 284) {
         spawn_cmd("foot");
     } else if (st->ptr_x >= 294 && st->ptr_x <= 422) {

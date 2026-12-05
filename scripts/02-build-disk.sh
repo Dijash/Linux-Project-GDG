@@ -105,7 +105,7 @@ set timeout=3
 
 menuentry "MALIK Linux (6.18.66 LTS)" {
     search --no-floppy --label --set=root CUSTOM_ROOT
-    linux /boot/vmlinuz root=LABEL=CUSTOM_ROOT rw console=ttyS0
+    linux /boot/vmlinuz root=LABEL=CUSTOM_ROOT rw quiet splash console=ttyS0
     initrd /boot/initramfs.cpio.gz
 }
 EOF

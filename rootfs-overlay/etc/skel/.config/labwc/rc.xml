@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <core>
+    <decoration>server</decoration>
+    <gap>8</gap>
+  </core>
+  <theme>
+    <name>Adwaita</name>
+    <cornerRadius>0</cornerRadius>
+    <font name="DejaVu Sans" size="10" />
+  </theme>
+  <keyboard>
+    <default />
+    <keybind key="W-Return">
+      <action name="Execute" command="foot" />
+    </keybind>
+    <keybind key="W-space">
+      <action name="Execute" command="bemenu-run -i -p 'APPS' --fn 'DejaVu Sans Mono 10' --tb '#0D0D0D' --tf '#F5F5F5' --fb '#0D0D0D' --ff '#F5F5F5' --nb '#0D0D0D' --nf '#A0A0A0' --hb '#1E1E1E' --hf '#FFFFFF' --sb '#1E1E1E' --sf '#FFFFFF' --bdr '#333333' --border 1" />
+    </keybind>
+    <keybind key="A-F4">
+      <action name="Close" />
+    </keybind>
+    <keybind key="W-f">
+      <action name="ToggleMaximize" />
+    </keybind>
+    <keybind key="A-Tab">
+      <action name="NextWindow" />
+    </keybind>
+  </keyboard>
+  <mouse>
+    <default />
+  </mouse>
+</labwc_config>

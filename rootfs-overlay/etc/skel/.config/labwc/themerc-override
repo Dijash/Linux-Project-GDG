@@ -1,0 +1,22 @@
+# Swiss-Grid Monochrome Theme for labwc
+border.width: 1
+padding.height: 6
+window.active.title.bg.color: #161616
+window.active.label.text.color: #F5F5F5
+window.active.button.unpressed.image.color: #CCCCCC
+window.active.border.color: #333333
+window.inactive.title.bg.color: #0D0D0D
+window.inactive.label.text.color: #777777
+window.inactive.button.unpressed.image.color: #555555
+window.inactive.border.color: #262626
+menu.border.width: 1
+menu.border.color: #333333
+menu.items.bg.color: #0D0D0D
+menu.items.text.color: #E0E0E0
+menu.items.active.bg.color: #222222
+menu.items.active.text.color: #FFFFFF
+menu.separator.color: #262626
+osd.bg.color: #0D0D0D
+osd.border.width: 1
+osd.border.color: #333333
+osd.label.text.color: #F5F5F5

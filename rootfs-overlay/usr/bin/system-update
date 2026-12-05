@@ -1,4 +1,3 @@
 #!/bin/sh
 set -eu
-gpkg update
-gpkg upgrade
+exec pacman -Syu --noconfirm

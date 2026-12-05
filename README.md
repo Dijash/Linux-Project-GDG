@@ -1,6 +1,6 @@
 # Custom x86_64 Linux Distribution
 
-An open-source, reproducible x86_64 Linux distribution built from the Linux kernel (`6.18.66` LTS) up — featuring a custom `x86_64-custom-linux-gnu` cross-toolchain, SysVinit, `dhcpcd` + Dropbear SSH, the `gpkg` package manager, and a hybrid UEFI/BIOS Live ISO.
+An open-source, reproducible x86_64 Linux distribution built from the Linux kernel (`6.18.66` LTS) up — featuring a custom `x86_64-custom-linux-gnu` cross-toolchain, SysVinit, `dhcpcd` + Dropbear SSH, the `pacman` (`libalpm`) package manager, and a hybrid UEFI/BIOS Live ISO.
 
 ## Architecture
 
@@ -13,7 +13,7 @@ An open-source, reproducible x86_64 Linux distribution built from the Linux kern
         +-------------------------+-------------------------+
         v                                                   v
 +-------------------+                               +-------------------+
-|  Persistent Disk  |                               |   gpkg + Repo     |
+|  Persistent Disk  |                               |  pacman + Repo    |
 | (GPT + ext4 root) |                               | (.tar.zst + HTTP) |
 +-------------------+                               +-------------------+
         ^                                                   ^
@@ -30,7 +30,7 @@ An open-source, reproducible x86_64 Linux distribution built from the Linux kern
 - `config/` — Kernel config ([x86_64.config](config/kernel/x86_64.config)) and package lists ([desktop.list](config/packages/desktop.list))
 - `docker/` — Reproducible Debian-based build container ([Dockerfile](docker/Dockerfile))
 - `packages/` — Declarative package recipes (`ncurses`, `iputils`, `cmatrix`, `htop`, Wayland stack)
-- `rootfs-overlay/` — System configs, SysVinit scripts, and `/usr/bin/gpkg`
+- `rootfs-overlay/` — System configs, SysVinit scripts, and `/etc/pacman.conf`
 - `scripts/` — End-to-end build, QEMU, repo server, and automated test scripts
 - `.github/workflows/` — GitHub Actions CI pipeline ([ci.yml](.github/workflows/ci.yml))
 
@@ -52,7 +52,7 @@ source env.fish
 # Phase 4: SysVinit, iproute2, dhcpcd, Dropbear SSH, shadow, procps-ng
 ./scripts/05-build-init-net.sh
 
-# Phase 5: gpkg package manager + .tar.zst repo packages
+# Phase 5: pacman (libalpm) + .pkg.tar.zst repo packages
 ./scripts/06-build-pkgmgr.sh
 
 # Phase 6: Hybrid UEFI/BIOS Live ISO (SquashFS + overlayfs)
@@ -71,7 +71,7 @@ source env.fish
 # Boot graphical Sway/Wayland desktop (4 cores, 4G RAM)
 ./scripts/run-qemu-gui.sh --iso
 
-# Serve local gpkg repository on :8000
+# Serve local pacman repository on :8000
 ./scripts/serve-repo.sh
 
 # Automated E2E tests
@@ -89,7 +89,7 @@ sudo install-distro
 
 On an installed system (or Live ISO), update in-place from GitHub Releases (with automatic fallback to `http://10.0.2.2:8000` in QEMU):
 ```sh
-sudo gpkg update && sudo gpkg upgrade
+sudo pacman -Syu && sudo pacman -S htop
 # Or use the convenience wrapper:
 sudo system-update
 ```
