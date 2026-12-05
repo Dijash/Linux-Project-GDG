@@ -56,20 +56,32 @@ int main(int argc, char **argv) {
     /* Obsidian background #0D0D0D */
     fill_rect(fb, &finfo, &vinfo, 0, 0, W, H, 0x000D0D0D);
 
-    /* Minimal Swiss-Grid centered emblem */
-    int box_w = 160, box_h = 44;
-    int bx = cx - box_w / 2, by = cy - 48;
-    fill_rect(fb, &finfo, &vinfo, bx, by, box_w, box_h, 0x00262626);
-    fill_rect(fb, &finfo, &vinfo, bx + 1, by + 1, box_w - 2, box_h - 2, 0x00141414);
-    /* Crisp monochrome M-glyph */
-    fill_rect(fb, &finfo, &vinfo, bx + 20, by + 12, 4, 20, 0x00F5F5F5);
-    fill_rect(fb, &finfo, &vinfo, bx + 24, by + 16, 4, 4, 0x00F5F5F5);
-    fill_rect(fb, &finfo, &vinfo, bx + 28, by + 20, 4, 4, 0x00F5F5F5);
-    fill_rect(fb, &finfo, &vinfo, bx + 32, by + 16, 4, 4, 0x00F5F5F5);
-    fill_rect(fb, &finfo, &vinfo, bx + 36, by + 12, 4, 20, 0x00F5F5F5);
-    /* Accent bars */
-    fill_rect(fb, &finfo, &vinfo, bx + 54, by + 15, 86, 4, 0x00F5F5F5);
-    fill_rect(fb, &finfo, &vinfo, bx + 54, by + 25, 58, 3, 0x00666666);
+    /* Minimal centered wordmark: M A L I K (5x7 bitmap scaled 4x) */
+    static const uint8_t glyphs[5][7] = {
+        { 0x11, 0x1B, 0x15, 0x11, 0x11, 0x11, 0x11 }, /* M */
+        { 0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 }, /* A */
+        { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F }, /* L */
+        { 0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E }, /* I */
+        { 0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11 }, /* K */
+    };
+    int scale = 4;
+    int gw = 5 * scale;
+    int gap = 10;
+    int total_w = 5 * gw + 4 * gap;
+    int start_x = cx - total_w / 2;
+    int start_y = cy - 36;
+    for (int i = 0; i < 5; i++) {
+        int gx = start_x + i * (gw + gap);
+        for (int r = 0; r < 7; r++) {
+            for (int c = 0; c < 5; c++) {
+                if (glyphs[i][r] & (1 << (4 - c))) {
+                    fill_rect(fb, &finfo, &vinfo,
+                              gx + c * scale, start_y + r * scale,
+                              scale, scale, 0x00F5F5F5);
+                }
+            }
+        }
+    }
 
     /* Progress bar track + fill */
     int bar_w = 240, bar_h = 6;
