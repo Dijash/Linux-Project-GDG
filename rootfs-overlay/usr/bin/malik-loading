@@ -67,12 +67,15 @@ draw_progress 85 "Finalizing desktop & pacman configuration..."
 if [ "${SETUP_DEV:-1}" = "1" ]; then
     sudo mkdir -p /var/lib/pacman/sync /var/lib/pacman/local
 fi
+if [ -f /etc/inittab ]; then
+    sudo sed -i "s/--autologin [^ ]*/--autologin $SETUP_USER/" /etc/inittab
+fi
 sudo touch /etc/malik-setup-done
 rm -f "$ENV_FILE"
 sleep 0.3
 
-draw_progress 100 "Launching MALIK Linux desktop..."
+draw_progress 100 "Launching MALIK Linux desktop for $SETUP_USER..."
 sleep 0.4
 swaymsg exec 'gpanel >/tmp/gpanel.log 2>&1' >/dev/null 2>&1 || (gpanel >/tmp/gpanel.log 2>&1 &)
-swaymsg exec 'foot -T "MALIK" --window-size-pixels=760x440 sh -c "/usr/bin/welcome-banner; exec bash"' >/dev/null 2>&1 || true
+swaymsg exec "foot -T \"MALIK\" --window-size-pixels=760x440 sudo -E -u \"$SETUP_USER\" env HOME=\"/home/$SETUP_USER\" USER=\"$SETUP_USER\" LOGNAME=\"$SETUP_USER\" sh -c 'cd \"/home/$SETUP_USER\" && /usr/bin/welcome-banner; exec bash -l'" >/dev/null 2>&1 || true
 exit 0
