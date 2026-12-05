@@ -1,43 +1,83 @@
 # Custom x86_64 Linux Distribution
 
-An open-source, reproducible x86_64 Linux distribution built from the Linux kernel (`6.18.66` LTS) up.
+An open-source, reproducible x86_64 Linux distribution built from the Linux kernel (`6.18.66` LTS) up — featuring a custom `x86_64-custom-linux-gnu` cross-toolchain, SysVinit, `dhcpcd` + Dropbear SSH, the `gpkg` package manager, and a hybrid UEFI/BIOS Live ISO.
 
 ## Architecture
 
 ```text
-+-------------------------------------------------------+
-|                Bootable ISO / Disk Image              |
-|          (GRUB BIOS/UEFI + xorriso / parted)          |
-+---------------------------+---------------------------+
-                            |
-        +-------------------+-------------------+
-        v                                       v
-+---------------+                       +---------------+
-| Linux Kernel  |                       |   Initramfs   |
-|  6.18.66 LTS  |                       |  & RootFS     |
-+---------------+                       +---------------+
-        ^                                       ^
-        |                                       |
-+-------+---------------------------------------+-------+
-|      Cross-Toolchain (x86_64-custom-linux-gnu)        |
-+-------------------------------------------------------+
++-------------------------------------------------------------------+
+|      Hybrid UEFI / BIOS Live ISO (custom-linux-x86_64.iso)        |
+|   GRUB2 -> bzImage + initramfs -> SquashFS + tmpfs (overlayfs)    |
++---------------------------------+---------------------------------+
+                                  |
+        +-------------------------+-------------------------+
+        v                                                   v
++-------------------+                               +-------------------+
+|  Persistent Disk  |                               |   gpkg + Repo     |
+| (GPT + ext4 root) |                               | (.tar.zst + HTTP) |
++-------------------+                               +-------------------+
+        ^                                                   ^
+        |                                                   |
++-------+---------------------------------------------------+-------+
+|    Native Userspace (glibc 2.41, bash, coreutils, SysVinit, SSH)  |
++-------------------------------------------------------------------+
+|         Isolated Cross-Toolchain (x86_64-custom-linux-gnu)        |
++-------------------------------------------------------------------+
 ```
 
 ## Directory Layout
 
-- `config/` — Kernel configs (`kernel/`) and package manifests (`packages/`)
-- `docker/` — Reproducible build container (`Dockerfile`)
-- `packages/` — Package build recipes
-- `patches/` — Upstream/custom source patches
-- `rootfs-overlay/` — Files overlaid onto the target root filesystem
-- `scripts/` — Build, image, and QEMU test automation
-- `.github/workflows/` — CI build and verification pipelines
+- `config/` — Kernel config ([x86_64.config](config/kernel/x86_64.config)) and package lists ([desktop.list](config/packages/desktop.list))
+- `docker/` — Reproducible Debian-based build container ([Dockerfile](docker/Dockerfile))
+- `packages/` — Declarative package recipes (`ncurses`, `iputils`, `cmatrix`, `htop`, Wayland stack)
+- `rootfs-overlay/` — System configs, SysVinit scripts, and `/usr/bin/gpkg`
+- `scripts/` — End-to-end build, QEMU, repo server, and automated test scripts
+- `.github/workflows/` — GitHub Actions CI pipeline ([ci.yml](.github/workflows/ci.yml))
 
-## Quick Start
+## Build Pipeline (Fish Shell)
 
 ```fish
 source env.fish
-# Or build inside the reproducible container:
-docker build -t custom-distro-builder -f docker/Dockerfile .
-docker run --rm -it -v "$PWD":/workspace custom-distro-builder
+
+# Phase 1: Kernel (6.18.66 LTS) + BusyBox initramfs
+./scripts/01-build-core.sh
+
+# Phase 2: 10 GB GPT disk image + GRUB2 (UEFI & BIOS)
+./scripts/02-build-disk.sh
+
+# Phase 3: Cross-toolchain (SDK) + core GNU userspace
+./scripts/03-build-toolchain.sh
+./scripts/04-build-userspace.sh
+
+# Phase 4: SysVinit, iproute2, dhcpcd, Dropbear SSH, shadow, procps-ng
+./scripts/05-build-init-net.sh
+
+# Phase 5: gpkg package manager + .tar.zst repo packages
+./scripts/06-build-pkgmgr.sh
+
+# Phase 6: Hybrid UEFI/BIOS Live ISO (SquashFS + overlayfs)
+./scripts/07-build-live-iso.sh
 ```
+
+## Running & Testing in QEMU
+
+```fish
+# Boot persistent disk image (UEFI + SSH on port 2222+)
+./scripts/run-qemu-disk.sh
+
+# Boot Live ISO directly from CD-ROM (UEFI, no hard disk)
+./scripts/run-qemu-iso.sh
+
+# Serve local gpkg repository on :8000
+./scripts/serve-repo.sh
+
+# Automated E2E tests
+./scripts/test-phase4-5.sh
+./scripts/test-phase6-iso.sh
+```
+
+Default VM credentials: `root` / `root` and `user` / `user`.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for branch workflow, container usage, and PR guidelines.

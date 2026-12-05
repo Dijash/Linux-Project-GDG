@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-container:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Bash script syntax
+        run: |
+          bash -n scripts/*.sh
+          for r in packages/*/recipe.sh; do
+            bash -n "$r"
+          done
+
+      - name: Build reproducible builder container
+        run: |
+          docker build -t custom-distro-builder -f docker/Dockerfile .
+
+      - name: Verify kernel config and workspace layout inside container
+        run: |
+          docker run --rm -v "$PWD":/workspace custom-distro-builder bash -c '
+            test -f config/kernel/x86_64.config
+            test -f config/packages/desktop.list
+            test -x rootfs-overlay/usr/bin/gpkg
+            grep -q "CONFIG_SQUASHFS=y" config/kernel/x86_64.config
+            grep -q "CONFIG_OVERLAY_FS=y" config/kernel/x86_64.config
+          '
