@@ -1,6 +1,6 @@
 #!/bin/sh
 if [ ! -f /etc/malik-setup-done ]; then
-    exec foot -T "MALIK Setup" --window-size-pixels=760x480 /usr/bin/malik-setup
+    foot -T "MALIK Setup" --window-size-pixels=760x480 /usr/bin/malik-setup
 fi
-gpanel >/tmp/gpanel.log 2>&1 &
+qs -c caelestia -n >/tmp/caelestia-shell.log 2>&1 &
 exec foot -T "MALIK" --window-size-pixels=760x440 sh -c "/usr/bin/welcome-banner; exec bash"

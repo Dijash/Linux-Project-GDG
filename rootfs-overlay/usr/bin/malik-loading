@@ -105,6 +105,6 @@ sleep 0.3
 
 draw_progress 100 "Launching MALIK Linux desktop for $SETUP_USER..."
 sleep 0.4
-run_wm "exec 'gpanel >/tmp/gpanel.log 2>&1'"
+run_wm "exec 'sudo -u \"$SETUP_USER\" env HOME=\"/home/$SETUP_USER\" USER=\"$SETUP_USER\" LOGNAME=\"$SETUP_USER\" CAELESTIA_LIB_DIR=\"/usr/lib/caelestia\" QML_IMPORT_PATH=\"/opt/caelestia/qt6/qml:/usr/lib/qt6/qml\" QT_PLUGIN_PATH=\"/opt/caelestia/qt6/plugins\" qs -c caelestia -n >/tmp/caelestia-shell.log 2>&1'"
 run_wm "exec 'foot -T \"MALIK\" --window-size-pixels=760x440 sudo -u \"$SETUP_USER\" env HOME=\"/home/$SETUP_USER\" USER=\"$SETUP_USER\" LOGNAME=\"$SETUP_USER\" TERM=foot sh -c \"cd /home/$SETUP_USER && /usr/bin/welcome-banner; exec bash -l\"'"
 exit 0
