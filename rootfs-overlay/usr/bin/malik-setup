@@ -125,4 +125,4 @@ SETUP_ROOT_PASS='$SETUP_ROOT_PASS'
 SETUP_DEV='$SETUP_DEV'
 EOF
 
-exec /usr/bin/malik-loading /tmp/malik-oobe.env
+exec sudo /usr/bin/malik-loading /tmp/malik-oobe.env
