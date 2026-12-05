@@ -63,4 +63,4 @@ for_window [app_id="foot" title="MALIK"] floating enable, resize set 760 440, mo
 for_window [app_id="foot" title="MALIK Setup"] floating enable, resize set 760 480, move position center
 
 # Startup services & OOBE / desktop session launcher
-exec sh -c 'sleep 0.5 && exec /usr/bin/malik-session-start'
+exec /usr/bin/malik-session-start

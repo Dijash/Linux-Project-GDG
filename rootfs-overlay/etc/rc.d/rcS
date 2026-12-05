@@ -51,7 +51,7 @@ for iface in /sys/class/net/*; do
 done
 mkdir -p /var/lib/dhcpcd /run/dhcpcd
 if command -v dhcpcd >/dev/null 2>&1; then
-    dhcpcd -4 -q -t 5 eth0 2>/dev/null || dhcpcd -4 -b -q eth0 2>/dev/null || true
+    dhcpcd -4 -b -q eth0 >/dev/null 2>&1 &
 fi
 command -v malik-splash >/dev/null 2>&1 && malik-splash 85 || true
 
@@ -62,8 +62,10 @@ fi
 
 # Generate Dropbear SSH host keys on first boot and start daemon
 if command -v dropbear >/dev/null 2>&1; then
-    [ -f /etc/dropbear/dropbear_ed25519_host_key ] || dropbearkey -t ed25519 -f /etc/dropbear/dropbear_ed25519_host_key >/dev/null 2>&1
-    [ -f /etc/dropbear/dropbear_rsa_host_key ] || dropbearkey -t rsa -f /etc/dropbear/dropbear_rsa_host_key >/dev/null 2>&1
-    dropbear -R -E 2>/dev/null || true
+    (
+        [ -f /etc/dropbear/dropbear_ed25519_host_key ] || dropbearkey -t ed25519 -f /etc/dropbear/dropbear_ed25519_host_key >/dev/null 2>&1
+        [ -f /etc/dropbear/dropbear_rsa_host_key ] || dropbearkey -t rsa -f /etc/dropbear/dropbear_rsa_host_key >/dev/null 2>&1
+        dropbear -R -E 2>/dev/null || true
+    ) &
 fi
 command -v malik-splash >/dev/null 2>&1 && malik-splash 100 || true

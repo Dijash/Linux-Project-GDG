@@ -38,7 +38,7 @@ mksquashfs "$NATIVE_ROOTFS" "$ISO_DIR/live/filesystem.squashfs" \
 
 cat <<'EOF' > "$ISO_DIR/boot/grub/grub.cfg"
 set default=0
-set timeout=3
+set timeout=1
 
 menuentry "Boot MALIK Live" {
     linux /boot/vmlinuz boot=live quiet splash console=ttyS0
