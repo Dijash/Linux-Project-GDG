@@ -265,13 +265,19 @@ bundle_runtime() {
 
     # Wrappers in /usr/bin
     make_wrapper "quickshell" "/opt/caelestia/bin/quickshell" \
-        'export XDG_DATA_DIRS="/opt/ghostty/share:${XDG_DATA_DIRS:-/usr/share}"' \
+        'export XDG_DATA_DIRS="/opt/pcmanfm/share:/opt/ghostty/share:${XDG_DATA_DIRS:-/usr/share}"' \
         'export __EGL_VENDOR_LIBRARY_FILENAMES="/opt/ghostty/share/glvnd/egl_vendor.d/50_mesa.json"' \
         'export LIBGL_DRIVERS_PATH="/opt/ghostty/lib/dri"' \
         'export QT_PLUGIN_PATH="/opt/caelestia/qt6/plugins"' \
         'export QML_IMPORT_PATH="/opt/caelestia/qt6/qml:/usr/lib/qt6/qml"' \
         'export CAELESTIA_LIB_DIR="/usr/lib/caelestia"'
     ln -sf quickshell "$NATIVE_ROOTFS/usr/bin/qs"
+
+    # Expose Adwaita & hicolor index.theme under /usr/share/icons for Qt6 QIcon::fromTheme
+    mkdir -p "$OVERLAY_DIR/usr/share/icons/hicolor"
+    rm -f "$OVERLAY_DIR/usr/share/icons/hicolor/scalable"
+    ln -snf /opt/pcmanfm/share/icons/Adwaita "$OVERLAY_DIR/usr/share/icons/Adwaita"
+    [[ -f /usr/share/icons/hicolor/index.theme ]] && cp -f /usr/share/icons/hicolor/index.theme "$OVERLAY_DIR/usr/share/icons/hicolor/index.theme"
 
     make_wrapper "python3" "/opt/caelestia/bin/python3.14" \
         'export PYTHONHOME="/opt/caelestia/python"' \

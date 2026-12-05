@@ -2,7 +2,7 @@
 Name=Neovim
 Comment=Edit text files
 Exec=foot -e nvim %F
-Icon=nvim
+Icon=accessories-text-editor
 Terminal=false
 Type=Application
 Categories=Utility;TextEditor;

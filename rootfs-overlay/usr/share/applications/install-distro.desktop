@@ -2,6 +2,7 @@
 Type=Application
 Name=Install MALIK Linux
 Comment=Install MALIK Linux to disk
+Icon=drive-harddisk
 Exec=foot -T "Install MALIK Linux" sudo /usr/sbin/install-distro
 Terminal=false
 Categories=System;
